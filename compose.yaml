@@ -8,6 +8,9 @@ services:
       - "127.0.0.1:${GARMIN_PORT:-5080}:8080"
     environment:
       TZ: ${TZ:-Etc/UTC}
+      GARMIN_TERRAIN_DIRECTORY: ""
+      GARMIN_EFFICIENCY_START: "${GARMIN_EFFICIENCY_START:-}"
+      GARMIN_EFFICIENCY_END: "${GARMIN_EFFICIENCY_END:-}"
     volumes:
       - app-data:/data
     restart: unless-stopped

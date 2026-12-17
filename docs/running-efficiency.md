@@ -1,0 +1,28 @@
+# Running efficiency calculations
+
+The data library measures terrain-adjusted speed relative to a personal reference at the same heart rate above rest. A score of 105 means 5% faster than expected. Route difficulty uses a separate scale where flat ground is 100. Both estimates can vary with recording quality, surface, weather and pacing.
+
+## Calling the library
+
+1. Use `RunningEfficiencyPreparation.Prepare` with a visible activity, its records and daily resting heart rates. Use `RestingHeartRates` with imported daily summaries only. Adding watch fallback measurements changes reference support and requires separate validation. Supply the preceding 28 calendar days even across the requested report boundary. Preparation excludes the first five minutes from both speed and heart rate. Preserve the failure reason for runs without adequate data.
+2. Open the [offline terrain grid](running-terrain.md) once and dispose it after the batch. Call `RunningTerrainEngine.Analyze` separately for the full track and the track after warm-up. Pass the factors in that order to `RunningEfficiencyCalculator.Adjust`. Missing terrain must remain missing. Substituting 1 would label unknown terrain as flat.
+3. Call `FitReference` on an explicit fixed period of at least 20 distinct qualifying activities with varied effort. It fits log speed against heart rate above rest with robust weights. Reuse that reference across all display periods and distances. `Score` excludes runs outside the reference effort range from the primary trend. Changing the reference changes the meaning of 100.
+4. Supply `RunningEfficiencyTrend.Build` with scores including at least 55 days before the requested period for adjacent four-week comparisons. A window needs three supported runs. An empty window has no score. Distance bands use the full recorded distance.
+
+These components have no persistence or network requirements beyond reading prepared local terrain files. The caller owns reference storage and cache invalidation. Keep private traces and fitted personal coefficients out of source control.
+
+Run the synthetic checks with `dotnet run --project tests/Garmin.Data.Checks`. No personal database or survey downloads are required.
+
+## Trends API
+
+Enable [local terrain](running-terrain.md) and set `GARMIN_EFFICIENCY_START` and `GARMIN_EFFICIENCY_END` to the inclusive reference dates in YYYY-MM-DD format. They initialise a missing reference only. A later sync does not automatically move the baseline. Without usable dates the API reports `ReferenceRequired` for an uncalibrated profile.
+
+`GET /api/trends/running-efficiency?period=1y&distance=all` accepts `6m` (default), `1y`, or `all`, and `all` (default), `6k`, or `8k`. Unknown values return HTTP 400. Dates use an exclusive range end. Current and previous summaries cover adjacent 28-day windows through today. Each point groups one day's runs, with the rolling median, count and a line-break flag. Pace fields are seconds per kilometre. Exclusion counts are scoped to the display range and distance band. No coordinates are returned.
+
+Check status before plotting. `Building` means retry shortly. `TerrainUnavailable` means the terrain bundle is absent. `InsufficientReference` means the selected period does not support a fit. `ReferenceStale` retains the previous model and should display a warning. `Unavailable` means the background job failed and will retry. The worker checks SQLite commits and terrain manifest changes every five seconds. Allow a polling interval plus processing time after imports and visibility changes. Replace the manifest last when publishing a changed terrain bundle. Use a new dataset version for any change in tile content.
+
+## Cache and reference lifecycle
+
+The worker owns a directory beside the database named after the database file with `.efficiency` appended. Treat its contents as personal data. Back up `reference.json` together with the database. The derived `cache.json` can be recreated. An initial fit with too few runs is retried on input changes or restart when dates are configured.
+
+To deliberately change a fitted reference, stop the service, archive the entire sidecar directory, set the new dates and start the service. Check status and reference dates before comparing scores. To roll back, stop the service and restore the archived directory and original dates. Do not compare scores across different calibrations.

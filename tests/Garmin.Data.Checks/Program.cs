@@ -12,6 +12,9 @@ Directory.CreateDirectory(temp);
 try
 {
     MovementChecks.Run();
+    RunningTerrainChecks.Run();
+    RunningEfficiencyChecks.Run();
+    await RunningEfficiencyCacheChecks.Run(temp);
     await ActivityStepsChecks.Run(temp);
     var options = new DbContextOptionsBuilder<GarminDbContext>()
         .UseSqlite($"Data Source={Path.Combine(temp, "checks.db")}").Options;

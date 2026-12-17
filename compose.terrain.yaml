@@ -1,0 +1,12 @@
+# Append to COMPOSE_FILE to enable offline terrain data.
+services:
+  app:
+    environment:
+      GARMIN_TERRAIN_DIRECTORY: /terrain
+    volumes:
+      - type: bind
+        source: ${GARMIN_TERRAIN_HOST_DIRECTORY:?Set GARMIN_TERRAIN_HOST_DIRECTORY to a prepared terrain directory}
+        target: /terrain
+        read_only: true
+        bind:
+          create_host_path: false
