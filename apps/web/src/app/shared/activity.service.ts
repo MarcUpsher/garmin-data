@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { ActivityRow, ActivityLap, ActivitySample, ActivitySegmentSummary, ActivityDetails, ActivityDetailResponse, ActivityPage, RunningConsistencyBucket, RunningConsistencyResponse, RunningPerformancePoint, RunningPerformanceResponse, PerformanceRebuildResult, SleepTrendPoint, SleepTrendResponse, Vo2TrendPoint, Vo2TrendResponse, WellnessImportResult, WellnessImportStatus } from './activity.models';
+import { RunningEfficiencyDistance, RunningEfficiencyResponse, ActivityRow, ActivityLap, ActivitySample, ActivitySegmentSummary, ActivityDetails, ActivityDetailResponse, ActivityPage, RunningConsistencyBucket, RunningConsistencyResponse, RunningPerformancePoint, RunningPerformanceResponse, PerformanceRebuildResult, SleepTrendPoint, SleepTrendResponse, Vo2TrendPoint, Vo2TrendResponse, WellnessImportResult, WellnessImportStatus } from './activity.models';
 
 @Injectable({ providedIn: 'root' })
 export class ActivityService {
@@ -39,6 +39,10 @@ export class ActivityService {
   getSleepTrend(period: '6m' | '1y' | 'all'): Observable<SleepTrendResponse> {
     return this.http.get<SleepTrendResponse>('/api/trends/sleep', { params: new HttpParams().set('period', period) });
   }
+  runningEfficiency(period: '6m' | '1y' | 'all', distance: RunningEfficiencyDistance): Observable<RunningEfficiencyResponse> {
+    return this.http.get<RunningEfficiencyResponse>('/api/trends/running-efficiency', { params: { period, distance } });
+  }
+
   getVo2Trend(period: '6m' | '1y' | 'all'): Observable<Vo2TrendResponse> {
     return this.http.get<Vo2TrendResponse>('/api/trends/vo2-max', { params: new HttpParams().set('period', period) });
   }

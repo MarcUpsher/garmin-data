@@ -1,3 +1,4 @@
+import { EfficiencyTrends } from './efficiency-trends';
 import { MovementTrends } from './movement-trends';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
@@ -29,7 +30,7 @@ interface MetricChart { points: MetricChartPoint[]; ticks: { y: number; label: s
 
 @Component({
   selector: 'app-running-trends',
-  imports: [MovementTrends, ActivityDetail, DatePipe, DecimalPipe, RouterLink],
+  imports: [EfficiencyTrends, MovementTrends, ActivityDetail, DatePipe, DecimalPipe, RouterLink],
   styleUrl: './running-trends.scss',
   templateUrl: './running-trends.html',
 })
@@ -51,7 +52,7 @@ export class RunningTrends implements OnInit, OnDestroy {
   protected readonly activities = signal<ActivityRow[]>([]);
   protected readonly activitiesLoading = signal(false);
   protected readonly chart = computed(() => this.buildChart(this.response()));
-  protected readonly activeView = signal<'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement'>('consistency');
+  protected readonly activeView = signal<'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement' | 'efficiency'>('consistency');
   protected readonly performanceDistance = signal(5000);
   protected readonly performance = signal<RunningPerformanceResponse | null>(null);
   protected readonly performanceLoading = signal(false);
@@ -78,7 +79,7 @@ export class RunningTrends implements OnInit, OnDestroy {
   }
 
   protected load(): void {
-    if (this.activeView() === 'movement') return;
+    if (this.activeView() === 'movement' || this.activeView() === 'efficiency') return;
     if (this.activeView() === 'performance') { this.loadPerformance(); return; }
     if (this.activeView() === 'sleep') { this.loadSleep(); return; }
     if (this.activeView() === 'vo2') { this.loadVo2(); return; }
@@ -93,7 +94,7 @@ export class RunningTrends implements OnInit, OnDestroy {
     });
   }
 
-  protected selectView(view: 'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement'): void {
+  protected selectView(view: 'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement' | 'efficiency'): void {
     this.metricRequest?.unsubscribe();
     this.activeView.set(view);
     this.load();

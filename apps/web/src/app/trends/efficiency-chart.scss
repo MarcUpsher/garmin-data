@@ -1,0 +1,180 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.efficiency-chart {
+  margin: 0;
+  padding: 1rem clamp(.75rem, 3vw, 1.25rem) 2.5rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 18px;
+  background: var(--mat-sys-surface-container);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.25rem;
+  margin-block-end: 1.25rem;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: .78rem;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+  }
+}
+
+.legend-dot, .median-dot, .run-point span {
+  display: block;
+  inline-size: .55rem;
+  block-size: .55rem;
+  border-radius: 50%;
+  background: var(--mat-sys-on-surface-variant);
+}
+
+.legend-line, .legend-reference {
+  inline-size: 1.15rem;
+  border-block-start: 2px solid var(--mat-sys-primary);
+}
+
+.legend-reference {
+  border-block-start: 1px dashed var(--mat-sys-outline);
+}
+
+.plot {
+  position: relative;
+  block-size: clamp(12rem, 29vw, 18rem);
+  margin-inline: 2.15rem .35rem;
+}
+
+.grid, .value-labels, .date-labels {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.grid-line, .reference-line, .median-line {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.grid-line {
+  stroke: var(--mat-sys-outline-variant);
+}
+
+.reference-line {
+  stroke: var(--mat-sys-outline);
+  stroke-dasharray: 5 4;
+}
+
+.median-line {
+  stroke: var(--mat-sys-primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.value-label, .date-label {
+  position: absolute;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: .72rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.value-label {
+  right: calc(100% + .45rem);
+  transform: translateY(-50%);
+}
+
+.reference-label {
+  color: var(--mat-sys-on-surface);
+  font-weight: 600;
+}
+
+.date-label {
+  top: calc(100% + .8rem);
+  transform: translateX(-50%);
+}
+
+.date-label.first { transform: none; }
+.date-label.last { transform: translateX(-100%); }
+
+.median-dot, .run-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.median-dot {
+  inline-size: .4rem;
+  block-size: .4rem;
+  background: var(--mat-sys-primary);
+  pointer-events: none;
+}
+
+.run-point {
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+
+  span {
+    box-shadow: 0 0 0 1.5px var(--mat-sys-surface-container);
+    pointer-events: none;
+  }
+
+  &:hover span, &:focus-visible span, &.selected span {
+    background: var(--mat-sys-primary);
+    box-shadow: 0 0 0 2px var(--mat-sys-surface-container), 0 0 0 3px var(--mat-sys-primary);
+  }
+
+  &:focus-visible {
+    z-index: 1;
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+}
+
+@media (max-width: 540px) {
+  .date-label.secondary-tick {
+    display: none;
+  }
+
+  .chart-legend {
+    gap: .5rem .8rem;
+    font-size: .73rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .run-point {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .legend-dot, .median-dot, .run-point span {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .median-line, .reference-line, .grid-line {
+    stroke: CanvasText;
+  }
+
+  .run-point:focus-visible, .run-point.selected {
+    outline: 2px solid Highlight;
+  }
+}

@@ -133,3 +133,56 @@ export interface SyncResult {
   errors: string[];
   mount: string | null;
 }
+
+export type RunningEfficiencyDistance = 'all' | '6k' | '8k';
+
+export interface RunningEfficiencyWindow {
+  start: string;
+  end: string;
+  count: number;
+  median: number | null;
+}
+
+export interface RunningEfficiencyRun {
+  activityId: number;
+  date: string;
+  score: number;
+  isRetrospective: boolean;
+  fullDistanceMeters: number;
+  routeDifficulty: number;
+  observedHeartRateBpm: number;
+  restingHeartRateBpm: number;
+  fullPaceSecondsPerKm: number;
+  adjustedPaceSecondsPerKm: number;
+  expectedPaceSecondsPerKm: number;
+}
+
+export interface RunningEfficiencyPoint {
+  date: string;
+  trailing: RunningEfficiencyWindow;
+  breakBefore: boolean;
+  runs: RunningEfficiencyRun[];
+}
+
+export interface RunningEfficiencyResponse {
+  status: string;
+  rangeStart: string;
+  rangeEnd: string;
+  distance: RunningEfficiencyDistance;
+  modelVersion: string;
+  terrainVersion: string | null;
+  computedAtUtc: string | null;
+  reference: {
+    start: string;
+    end: string;
+    runCount: number;
+    minimumHeartRateAboveRest: number;
+    maximumHeartRateAboveRest: number;
+  } | null;
+  current: RunningEfficiencyWindow;
+  previous: RunningEfficiencyWindow;
+  change: number | null;
+  latestSupportedRun: RunningEfficiencyRun | null;
+  points: RunningEfficiencyPoint[];
+  exclusionCounts: Record<string, number>;
+}

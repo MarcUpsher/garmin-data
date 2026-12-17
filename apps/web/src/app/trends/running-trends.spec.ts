@@ -13,6 +13,28 @@ describe('RunningTrends', () => {
     }).compileComponents();
   });
 
+  it('routes Efficiency period changes to the efficiency API only', () => {
+    const fixture = TestBed.createComponent(RunningTrends);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(r => r.url === '/api/trends/consistency').flush({ buckets: [] });
+    const page = fixture.nativeElement as HTMLElement;
+    const tab = [...page.querySelectorAll<HTMLButtonElement>('.view-tabs button')]
+      .find(button => button.textContent === 'Efficiency')!;
+    tab.click();
+    fixture.detectChanges();
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+    expect(page.querySelectorAll('.trend-controls')).toHaveLength(1);
+    expect(page.textContent).not.toContain('Recorded VO₂ Max');
+    const response = { status: 'TerrainUnavailable', points: [], exclusionCounts: {} };
+    http.expectOne('/api/trends/running-efficiency?period=6m&distance=all').flush(response);
+    fixture.detectChanges();
+    page.querySelectorAll<HTMLButtonElement>('[aria-label="Efficiency date range"] button')[1].click();
+    fixture.detectChanges();
+    http.expectOne('/api/trends/running-efficiency?period=1y&distance=all').flush(response);
+    http.verify();
+  });
+
   it('opens Movement and reloads its date range without requesting running data', () => {
     const fixture = TestBed.createComponent(RunningTrends); fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);

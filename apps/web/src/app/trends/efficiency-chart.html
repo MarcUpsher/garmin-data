@@ -1,0 +1,50 @@
+@if (chart(); as view) {
+  <figure class="efficiency-chart" aria-label="Running efficiency over time">
+    <figcaption class="chart-legend">
+      <span><i class="legend-dot" aria-hidden="true"></i>Run score</span>
+      <span><i class="legend-line" aria-hidden="true"></i>28-day median</span>
+      <span><i class="legend-reference" aria-hidden="true"></i>100 reference</span>
+    </figcaption>
+    <div class="plot" #plot role="group" aria-label="Run scores. Select a run to view its details.">
+      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" class="grid">
+        @for (tick of view.valueTicks; track tick.value) {
+          @if (tick.value !== 100) {
+            <line x1="0" x2="100" [attr.y1]="tick.y" [attr.y2]="tick.y" class="grid-line" />
+          }
+        }
+        <line x1="0" x2="100" [attr.y1]="view.referenceY" [attr.y2]="view.referenceY" class="reference-line" />
+        @if (view.medianPath) {
+          <path [attr.d]="view.medianPath" class="median-line" />
+        }
+      </svg>
+      <div class="value-labels" aria-hidden="true">
+        @for (tick of view.valueTicks; track tick.value) {
+          <span class="value-label" [class.reference-label]="tick.value === 100" [style.top.%]="tick.y">
+            {{ tick.value | number:'1.0-1' }}
+          </span>
+        }
+      </div>
+      <div class="date-labels" aria-hidden="true">
+        @for (tick of view.dateTicks; track tick.date; let i = $index; let first = $first; let last = $last) {
+          <span class="date-label" [class.first]="first && !last" [class.last]="last && !first"
+            [class.secondary-tick]="view.dateTicks.length === 5 && i % 2 === 1" [style.left.%]="tick.x">
+            {{ tick.date | date:(view.crossesYears ? 'MMM d, yy' : 'MMM d'):'UTC' }}
+          </span>
+        }
+      </div>
+      @for (median of view.isolatedMedians; track $index) {
+        <span aria-hidden="true" class="median-dot" [style.left.%]="median.x" [style.top.%]="median.y"></span>
+      }
+      @for (marker of view.markers; track marker.run.activityId) {
+        @let label = (marker.date | date:'MMM d, yyyy':'UTC') + ', ' + (marker.run.fullDistanceMeters / 1000 | number:'1.1-2') + ' km, score ' + (marker.score | number:'1.1-1');
+        <button type="button" class="run-point" [class.selected]="selectedId() === marker.run.activityId"
+          [attr.aria-current]="selectedId() === marker.run.activityId ? 'true' : null"
+          [attr.aria-label]="'View details for ' + label" [title]="label"
+          [style.left]="'calc(' + marker.x + '% + ' + marker.offset + 'px)'" [style.top.%]="marker.y"
+          (click)="activate($event, marker, plot, view.markers)">
+          <span aria-hidden="true"></span>
+        </button>
+      }
+    </div>
+  </figure>
+}

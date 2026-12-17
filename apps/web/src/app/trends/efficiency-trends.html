@@ -1,0 +1,184 @@
+<section class="efficiency" aria-labelledby="efficiency-title">
+  <header class="efficiency-intro">
+    <h2 id="efficiency-title">Running efficiency</h2>
+    <p>A score of 105 means you ran 5% faster than your reference predicts at that heart rate above rest, after adjusting for terrain.</p>
+  </header>
+
+  <div class="distance-options" role="group" aria-label="Efficiency distance">
+    @for (option of distanceOptions; track option.value) {
+      <button type="button" [attr.aria-pressed]="distance() === option.value"
+        (click)="distance.set(option.value)">{{ option.label }}</button>
+    }
+  </div>
+
+  @if (failed()) {
+    <div class="status error" role="alert">
+      <p>Could not load running efficiency.</p>
+      <button class="action" type="button" (click)="retry()">Retry</button>
+    </div>
+  } @else if (loading() && !result()) {
+    <div class="status" role="status">Loading running efficiency…</div>
+  } @else if (result(); as result) {
+    @switch (result.status) {
+      @case ('Building') {
+        <div class="status" role="status">
+          <p>Preparing running efficiency…</p>
+          <button class="action" type="button" (click)="retry()">Check again</button>
+        </div>
+      }
+      @case ('TerrainUnavailable') {
+        <div class="status" role="status">
+          <p>Local terrain data is unavailable. Terrain data is required to score runs.</p>
+          <button class="action" type="button" (click)="retry()">Check again</button>
+        </div>
+      }
+      @case ('ReferenceRequired') {
+        <div class="status" role="status">Choose a reference period to start scoring runs.</div>
+      }
+      @case ('InsufficientReference') {
+        <div class="status" role="status">
+          The reference period needs at least 20 scorable runs with varied effort and a positive speed-to-heart-rate relationship.
+        </div>
+      }
+      @case ('Unavailable') {
+        <div class="status error" role="alert">
+          <p>The local service could not prepare running efficiency.</p>
+          <button class="action" type="button" (click)="retry()">Retry</button>
+        </div>
+      }
+      @default {
+        @if (result.status !== 'Ready' && result.status !== 'ReferenceStale') {
+          <div class="status" role="status">
+            <p>Running efficiency is not available yet.</p>
+            <button class="action" type="button" (click)="retry()">Check again</button>
+          </div>
+        }
+      }
+    }
+
+    @if (result.status === 'Ready' || result.status === 'ReferenceStale') {
+      @if (result.status === 'ReferenceStale') {
+        <p class="notice" role="status">Reference inputs have changed. Scores still use the existing reference until it is rebuilt.</p>
+      }
+
+      <div class="summary" role="group" aria-label="Efficiency summary">
+        <div class="summary-item">
+          <h3>Trailing 28-day median</h3>
+          <strong>{{ result.current.median === null ? '—' : (result.current.median | number:'1.1-1') }}</strong>
+          <span>{{ result.current.start | date:'d MMM' }} – {{ result.current.end | date:'d MMM yyyy' }}
+            · {{ result.current.count }} {{ result.current.count === 1 ? 'run' : 'runs' }}</span>
+          @if (result.current.median === null) {
+            @if (lastMedian(); as last) {
+              <small>Last available median was {{ last.median | number:'1.1-1' }} on {{ last.end | date:'d MMM yyyy' }}
+                ({{ last.count }} runs)</small>
+            } @else {
+              <small>At least three supported runs are needed.</small>
+            }
+          }
+        </div>
+        <div class="summary-item">
+          <h3>Change from previous 28 days</h3>
+          <strong>{{ result.change === null ? '—' : (result.change > 0 ? '+' : '') + (result.change | number:'1.1-1') + ' pts' }}</strong>
+          <span>{{ result.previous.start | date:'d MMM' }} – {{ result.previous.end | date:'d MMM yyyy' }}
+            · {{ result.previous.count }} {{ result.previous.count === 1 ? 'run' : 'runs' }}</span>
+          @if (result.change === null) {
+            <small>At least three supported runs are needed in each window.</small>
+          }
+        </div>
+        <div class="summary-item">
+          <h3>Latest supported run</h3>
+          @if (result.latestSupportedRun; as latest) {
+            <strong>{{ latest.score | number:'1.1-1' }}</strong>
+            <span>{{ latest.date | date:'d MMM yyyy' }} · {{ latest.fullDistanceMeters / 1000 | number:'1.1-1' }} km</span>
+            @if (latest.date < result.rangeStart) {
+              <small>Outside the selected date range</small>
+            }
+            <button class="text-action" type="button" (click)="openActivityId.set(latest.activityId)">Open latest activity</button>
+          } @else {
+            <strong>—</strong><span>No supported run for this distance.</span>
+          }
+        </div>
+      </div>
+
+      @if (rows().length === 0) {
+        <div class="status" role="status">No supported runs in this date range for the selected distance.</div>
+      } @else {
+        @if (result.current.count === 0) {
+          <p class="notice">No supported runs in the 28 days ending {{ result.current.end | date:'d MMM yyyy' }}.</p>
+        }
+        <div class="chart-card">
+          <app-efficiency-chart [points]="result.points" [rangeStart]="period() === 'all' ? undefined : result.rangeStart" [rangeEnd]="result.rangeEnd"
+            [selectedId]="selectedId()" (selectRun)="selectRun($event.activityId)" />
+        </div>
+
+        @if (selected(); as run) {
+          <section #runDetail class="selected-run" id="efficiency-run-detail" aria-labelledby="efficiency-run-title">
+            <div class="selected-heading">
+              <div>
+                <h3 id="efficiency-run-title" aria-live="polite">Run on {{ run.date | date:'d MMM yyyy' }}</h3>
+                <p>Score <strong>{{ run.score | number:'1.1-1' }}</strong>
+                  @if (run.isRetrospective) { <span class="retrospective">Calculated using a later reference</span> }
+                </p>
+              </div>
+              <button class="action" type="button" (click)="openActivityId.set(run.activityId)">Open activity</button>
+            </div>
+            <dl class="run-fields">
+              <div><dt>Full distance</dt><dd>{{ run.fullDistanceMeters / 1000 | number:'1.2-2' }} km</dd></div>
+              <div><dt>Full-run timer pace</dt><dd>{{ pace(run.fullPaceSecondsPerKm) }}</dd></div>
+              <div><dt>Full-route difficulty</dt><dd>{{ run.routeDifficulty | number:'1.1-1' }}<small>100 for flat terrain</small></dd></div>
+              <div><dt>Adjusted pace after first 5 min</dt><dd>{{ pace(run.adjustedPaceSecondsPerKm) }}</dd></div>
+              <div><dt>Expected adjusted pace</dt><dd>{{ pace(run.expectedPaceSecondsPerKm) }}</dd></div>
+              <div><dt>Heart rate after first 5 min</dt><dd>{{ run.observedHeartRateBpm | number:'1.1-1' }} bpm</dd></div>
+              <div><dt>Resting heart rate</dt><dd>{{ run.restingHeartRateBpm | number:'1.0-1' }} bpm</dd></div>
+              @if (result.reference; as reference) {
+                <div><dt>Reference period</dt><dd>{{ reference.start | date:'d MMM yyyy' }} – {{ reference.end | date:'d MMM yyyy' }}
+                  <small>{{ reference.runCount }} runs</small></dd></div>
+              }
+            </dl>
+          </section>
+        }
+
+        <details class="expandable">
+          <summary>Run table <span>{{ rows().length }}</span></summary>
+          <div class="table-scroll" role="region" aria-label="Scrollable run table" tabindex="0">
+            <table aria-label="Supported runs">
+              <thead><tr><th scope="col">Activity date</th><th scope="col">Score</th>
+                <th scope="col">28-day median</th><th scope="col">Full distance</th><th scope="col">Full-run pace</th></tr></thead>
+              <tbody>
+                @for (row of rows(); track row.run.activityId) {
+                  @let run = row.run;
+                  <tr [class.selected]="selectedId() === run.activityId">
+                    <th scope="row"><button class="text-action" type="button" aria-controls="efficiency-run-detail"
+                      [attr.aria-pressed]="selectedId() === run.activityId"
+                      [attr.aria-label]="'Select run on ' + (run.date | date:'d MMM yyyy') + ', score ' + (run.score | number:'1.1-1')"
+                      (click)="selectRun(run.activityId)">{{ run.date | date:'d MMM yyyy' }}</button></th>
+                    <td>{{ run.score | number:'1.1-1' }}</td>
+                    <td>{{ row.trailing.median === null ? '—' : (row.trailing.median | number:'1.1-1') }}
+                      <small>{{ row.trailing.count }} {{ row.trailing.count === 1 ? 'run' : 'runs' }}</small></td>
+                    <td>{{ run.fullDistanceMeters / 1000 | number:'1.1-1' }} km</td>
+                    <td>{{ pace(run.fullPaceSecondsPerKm) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      }
+    }
+
+    @if (excludedCount() > 0) {
+      <details class="expandable">
+        <summary>Runs without scores <span>{{ excludedCount() }}</span></summary>
+        <dl class="exclusions">
+          @for (row of exclusions(); track row.reason) {
+            <div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div>
+          }
+        </dl>
+      </details>
+    }
+  }
+
+  @if (openActivityId(); as id) {
+    <app-activity-detail [activityId]="id" [drawerMode]="true" returnLabel="Trends" (closed)="openActivityId.set(null)" />
+  }
+</section>
