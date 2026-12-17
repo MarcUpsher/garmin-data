@@ -1,0 +1,80 @@
+<div class="health-page">
+  <header class="topbar"><span>Library <b>/</b> Daily health</span><button type="button" (click)="refresh()" [disabled]="collectionLoading()">Refresh data</button></header>
+  <main>
+    <div class="heading"><div><p class="eyebrow">EVERYDAY MEASUREMENTS</p><h1>Daily health</h1><p class="muted">Steps, resting heart rate and the readings between activities.</p></div><a routerLink="/trends">VO₂ Max &amp; other trends ↗</a></div>
+    <section class="collection" aria-labelledby="collection-title">
+      <div class="section-heading"><h2 id="collection-title">Watch collection</h2><span class="muted">Collected over USB</span></div>
+      @if (collectionLoading()) { <p role="status">Checking available readings…</p> }
+      @else if (collectionError()) { <p role="alert">Could not load collection status. <button type="button" (click)="refresh()">Retry</button></p> }
+      @else {
+        <div class="collection-grid">
+          @for (kind of kinds; track kind.kind) {
+            <div><h3>{{ kind.label }}</h3>
+              @if (status(kind.kind); as metric) {
+                <strong>{{ metric.count | number }} observations</strong>
+                <span>{{ metric.firstDate | date:'dd MMM yyyy':'UTC' }}–{{ metric.lastDate | date:'dd MMM yyyy':'UTC' }}</span>
+                <small>Latest {{ metric.latestReadingUtc | date:'dd MMM, HH:mm':'UTC' }} UTC</small>
+              } @else { <span>No watch readings yet</span> }
+            </div>
+          }
+        </div>
+        <p class="muted note">@if (collection()?.lastArchivedAtUtc; as archived) { Last new watch file saved {{ archived | date:'dd MMM yyyy, HH:mm':'UTC' }} UTC. } Sync watch from <a routerLink="/">Activities</a> to collect new readings.</p>
+      }
+    </section>
+
+    <div class="day-controls"><div><h2>Explore a day</h2><p class="muted">Daily totals use Connect history where available; USB fills gaps.</p></div><div class="date-controls"><button type="button" aria-label="Previous day" (click)="moveDay(-1)">←</button><label for="health-date" class="sr-only">Selected date</label><input id="health-date" type="date" min="1990-01-01" max="9998-12-31" [value]="date()" (change)="changeDate($any($event.target).value)"><button type="button" aria-label="Next day" (click)="moveDay(1)">→</button></div></div>
+    <div class="summary-grid" aria-live="polite">
+      <article><h3>Daily steps</h3><strong>{{ dailyLoading() ? '…' : (selected()?.totalSteps ?? null) === null ? '—' : (selected()!.totalSteps | number) }}</strong>
+        @if (selected()?.stepsPartial) { <span class="badge">Partial day</span> }
+        <small>{{ dailyError() ? 'Could not load' : source(selected()?.stepsSource) }}@if (selected()?.observedThroughUtc; as time) { · watch observed through {{ time | date:'HH:mm':'UTC' }} UTC }</small></article>
+      <article><h3>Resting heart rate</h3><strong>{{ dailyLoading() ? '…' : selected()?.restingHeartRateBpm ?? '—' }} <small>bpm</small></strong><small>{{ dailyError() ? 'Could not load' : source(selected()?.restingHeartRateSource) }}</small></article>
+      <article><h3>Current-day resting HR</h3><strong>{{ dailyLoading() ? '…' : selected()?.currentDayRestingHeartRateBpm ?? '—' }} <small>bpm</small></strong><small>{{ dailyError() ? 'Could not load' : source(selected()?.currentDayRestingHeartRateSource) }}</small></article>
+      <article><h3>Estimated distance on foot</h3><strong>{{ dailyLoading() ? '…' : selected()?.movement?.estimatedKm == null ? '—' : (selected()!.movement!.estimatedKm | number:'1.1-1') }} <small>km</small></strong>
+        @if (selected()?.stepsPartial) { <span class="badge">Partial day</span> }
+        @if (selected()?.movement; as movement) { <small>{{ movementMethod(movement) }}<br>{{ movement.reason }}</small>
+          @if (movement.method === 'combined') { <small>{{ movement.recordedKm | number:'1.1-1' }} km recorded + {{ movement.estimatedWalkingKm | number:'1.1-1' }} km estimated walking</small> }
+        }
+      </article>
+    </div>
+    <div class="movement-setting"><label>Walking step length <input type="number" min="0.2" max="1.5" step="0.01" [value]="movementSettings.stepLength()" (change)="changeLength($any($event.target).value)" [attr.aria-invalid]="lengthError()"> m / step</label><span class="muted">Starting assumption: 0.75 m. Saved in this browser; also applies to Trends → Movement.</span></div>
+    @if (lengthError()) { <p role="alert">Enter a step length between 0.2 and 1.5 metres.</p> }
+    <p class="muted note">Garmin supplies two resting-HR values. Both are shown as reported; missing values remain blank.</p>
+
+    <section class="card" aria-labelledby="heart-title">
+      <div class="section-heading"><div><h2 id="heart-title">All-day heart rate</h2><p class="muted">{{ date() | date:'fullDate':'UTC' }} · time as recorded on the watch</p></div>@if (!heartLoading() && !heartError()) { <span class="muted">{{ chart().points.length | number }} readings</span> }</div>
+      @if (heartLoading()) { <p class="state" role="status">Loading heart-rate readings…</p> }
+      @else if (heartError()) { <p class="state" role="alert">Could not load heart-rate readings. <button type="button" (click)="loadDay()">Retry</button></p> }
+      @else if (!chart().points.length) { <p class="state">No all-day heart-rate readings for this day. Choose another date or sync the watch.</p> }
+      @else {
+        <div class="chart-scroll"><svg class="heart-chart" viewBox="0 0 1000 275" role="img" aria-labelledby="heart-chart-title heart-chart-description">
+          <title id="heart-chart-title">Heart rate for {{ date() }}</title><desc id="heart-chart-description">Heart rate in beats per minute over the watch's local day. Gaps of two minutes or more are left open. Individual readings are available below.</desc>
+          @for (tick of chart().ticks; track tick.y) { <line x1="60" x2="960" [attr.y1]="tick.y" [attr.y2]="tick.y" class="grid-line"/><text x="48" [attr.y]="tick.y + 4" text-anchor="end">{{ tick.value }}</text> }
+          <text x="18" y="15">bpm</text>
+          @for (hour of hours; track hour) { <text [attr.x]="60 + hour / 24 * 900" y="257" text-anchor="middle">{{ hour < 10 ? '0' : '' }}{{ hour }}:00</text> }
+          @for (path of chart().segments; track $index) { <path [attr.d]="path" class="heart-line"/> }
+          @for (point of chart().points; track point.id) { <circle [attr.cx]="point.x" [attr.cy]="point.y" r="1.7" class="heart-point"><title>{{ point.time }} · {{ point.heartRateBpm }} bpm · device {{ point.deviceId }}</title></circle> }
+        </svg></div>
+        <p class="muted note">Gaps of two minutes or more, device changes and clock reversals break the line. An empty stretch means no collected readings.</p>
+        <details><summary>View individual readings</summary><div class="readings-scroll"><table><thead><tr><th>Watch time</th><th>Heart rate</th><th>Device</th></tr></thead><tbody>@for (point of chart().points; track point.id) { <tr><td>{{ point.time }}</td><td>{{ point.heartRateBpm }} bpm</td><td>{{ point.deviceId }}</td></tr> }</tbody></table></div></details>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="history-title">
+      <div class="section-heading"><div><h2 id="history-title">Daily history</h2><p class="muted">30 days ending {{ date() | date:'dd MMM yyyy':'UTC' }}. Select a date to explore it.</p></div></div>
+      @if (dailyLoading()) { <p class="state" role="status">Loading daily history…</p> }
+      @else if (dailyError()) { <p class="state" role="alert">Could not load daily history. <button type="button" (click)="loadDay()">Retry</button></p> }
+      @else {
+        <div class="table-scroll"><table class="history-table"><thead><tr><th>Date</th><th>Steps</th><th>Resting HR</th><th>Current-day resting HR</th><th>Estimated km</th></tr></thead><tbody>
+          @for (day of days(); track day.date) {
+            <tr [class.selected]="day.date === date()"><th><button type="button" (click)="changeDate(day.date)" [attr.aria-current]="day.date === date() ? 'date' : null">{{ day.date | date:'EEE, dd MMM':'UTC' }}</button></th>
+              <td>@if (day.record; as record) { @if (record.totalSteps !== null) { <div class="steps-cell"><strong>{{ record.totalSteps | number }}</strong>@if (record.stepsPartial) { <span class="badge">Partial</span> }<span class="step-bar" [class.partial]="record.stepsPartial" [style.width.%]="record.totalSteps / maxSteps() * 100"></span></div><small>{{ source(record.stepsSource) }}@if (record.stepCounterResets) { · {{ record.stepCounterResets }} counter resets observed }</small> } @else { <span class="muted">—</span> } } @else { <span class="muted">No data</span> }</td>
+              <td>{{ day.record?.restingHeartRateBpm ?? '—' }}<small>@if (day.record?.restingHeartRateBpm !== null && day.record?.restingHeartRateBpm !== undefined) { {{ source(day.record?.restingHeartRateSource) }} }</small></td>
+              <td>{{ day.record?.currentDayRestingHeartRateBpm ?? '—' }}<small>@if (day.record?.currentDayRestingHeartRateBpm !== null && day.record?.currentDayRestingHeartRateBpm !== undefined) { {{ source(day.record?.currentDayRestingHeartRateSource) }} }</small></td>
+              <td>{{ day.record?.movement?.estimatedKm == null ? '—' : (day.record!.movement!.estimatedKm | number:'1.1-1') }}@if (day.record?.movement; as movement) { <small>{{ movementMethod(movement) }}</small> }</td>
+            </tr>
+          }
+        </tbody></table></div>
+      }
+    </section>
+  </main>
+</div>

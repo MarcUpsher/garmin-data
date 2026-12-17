@@ -17,8 +17,22 @@ public sealed class GarminDbContext(DbContextOptions<GarminDbContext> options) :
     public DbSet<DailyWellnessRecord> DailyWellnessRecords => Set<DailyWellnessRecord>();
     public DbSet<Vo2MaxRecord> Vo2MaxRecords => Set<Vo2MaxRecord>();
 
+    public DbSet<WatchFitArchive> WatchFitArchives => Set<WatchFitArchive>();
+    public DbSet<WatchMeasurement> WatchMeasurements => Set<WatchMeasurement>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<WatchFitArchive>(entity =>
+        {
+            entity.HasIndex(x => new { x.DeviceId, x.RelativePath, x.Sha256 }).IsUnique();
+        });
+        modelBuilder.Entity<WatchMeasurement>(entity =>
+        {
+            entity.HasIndex(x => new { x.DeviceId, x.Kind, x.Channel, x.TimestampUtc, x.CalendarDate }).IsUnique();
+            entity.HasIndex(x => new { x.Kind, x.CalendarDate });
+            entity.HasOne<WatchFitArchive>().WithMany().HasForeignKey(x => x.ArchiveId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<Activity>(entity =>
         {
             entity.HasKey(x => x.Id);

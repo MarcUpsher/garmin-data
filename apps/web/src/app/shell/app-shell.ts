@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivityService } from '../shared/activity.service';
 import { ThemeService } from '../shared/theme.service';
+import { WatchSyncService } from '../shared/watch-sync.service';
 
 @Component({
   selector: 'app-root',
@@ -13,9 +14,11 @@ import { ThemeService } from '../shared/theme.service';
 export class AppShell implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly watchSync = inject(WatchSyncService);
   protected readonly darkTheme = inject(ThemeService).darkTheme;
   protected readonly activityCount = inject(ActivityService).listCount;
   protected readonly isTrends = signal(false);
+  protected readonly isHealth = signal(false);
   protected readonly isData = signal(false);
 
   ngOnInit(): void {
@@ -28,6 +31,7 @@ export class AppShell implements OnInit {
   private updateNavigation(url: string): void {
     const path = url.split('?')[0].split('#')[0];
     this.isTrends.set(path === '/trends');
+    this.isHealth.set(path === '/health');
     this.isData.set(path === '/data');
   }
 }

@@ -1,0 +1,19 @@
+# Add after compose.linux.yaml to use the separately published Garmin protocol helper.
+services:
+  app:
+    environment:
+      GARMIN_BLUETOOTH_TOOL: /opt/garmin-bluetooth/GarminLab.dll
+      GARMIN_BLUETOOTH_ADDRESS: "${GARMIN_BLUETOOTH_ADDRESS:?Set the paired watch Bluetooth address}"
+    volumes:
+      - type: bind
+        source: /run/dbus/system_bus_socket
+        target: /run/dbus/system_bus_socket
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${GARMIN_BLUETOOTH_TOOL_DIR:-../garmin-protocol-lab/bin/Release/net10.0/publish}
+        target: /opt/garmin-bluetooth
+        read_only: true
+        bind:
+          create_host_path: false

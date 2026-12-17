@@ -1,9 +1,12 @@
+import { MovementTrends } from './movement-trends';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { ActivityDetail } from '../activities/activity-detail';
 import { ActivityService } from '../shared/activity.service';
+import { WatchSyncService } from '../shared/watch-sync.service';
 import { ActivityRow, RunningConsistencyBucket, RunningConsistencyResponse, RunningPerformancePoint, RunningPerformanceResponse, SleepTrendPoint, SleepTrendResponse, Vo2TrendPoint, Vo2TrendResponse } from '../shared/activity.models';
 
 interface ChartBar extends RunningConsistencyBucket {
@@ -26,7 +29,7 @@ interface MetricChart { points: MetricChartPoint[]; ticks: { y: number; label: s
 
 @Component({
   selector: 'app-running-trends',
-  imports: [ActivityDetail, DatePipe, DecimalPipe, RouterLink],
+  imports: [MovementTrends, ActivityDetail, DatePipe, DecimalPipe, RouterLink],
   styleUrl: './running-trends.scss',
   templateUrl: './running-trends.html',
 })
@@ -36,6 +39,8 @@ export class RunningTrends implements OnInit, OnDestroy {
   private metricRequest?: Subscription;
   private bucketRequest?: Subscription;
   private readonly service = inject(ActivityService);
+  private readonly watchSync = inject(WatchSyncService);
+  protected readonly syncPhase = this.watchSync.phase;
   protected readonly period = signal<'6m' | '1y' | 'all'>('6m');
   protected readonly bucketSize = signal<'month' | 'week'>('month');
   protected readonly response = signal<RunningConsistencyResponse | null>(null);
@@ -46,7 +51,7 @@ export class RunningTrends implements OnInit, OnDestroy {
   protected readonly activities = signal<ActivityRow[]>([]);
   protected readonly activitiesLoading = signal(false);
   protected readonly chart = computed(() => this.buildChart(this.response()));
-  protected readonly activeView = signal<'consistency' | 'performance' | 'sleep' | 'vo2'>('consistency');
+  protected readonly activeView = signal<'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement'>('consistency');
   protected readonly performanceDistance = signal(5000);
   protected readonly performance = signal<RunningPerformanceResponse | null>(null);
   protected readonly performanceLoading = signal(false);
@@ -62,6 +67,10 @@ export class RunningTrends implements OnInit, OnDestroy {
   protected readonly sleepChart = computed(() => this.buildMetricChart(this.sleep()?.points ?? [], 'sleep', this.sleep()?.rangeStart, this.sleep()?.rangeEnd));
   protected readonly vo2Chart = computed(() => this.buildMetricChart(this.vo2()?.points ?? [], 'vo2', this.vo2()?.rangeStart, this.vo2()?.rangeEnd));
 
+  constructor() {
+    this.watchSync.finished$.pipe(takeUntilDestroyed()).subscribe(() => this.load());
+  }
+
   ngOnInit(): void { this.load(); }
   ngOnDestroy(): void {
     this.consistencyRequest?.unsubscribe(); this.performanceRequest?.unsubscribe();
@@ -69,6 +78,7 @@ export class RunningTrends implements OnInit, OnDestroy {
   }
 
   protected load(): void {
+    if (this.activeView() === 'movement') return;
     if (this.activeView() === 'performance') { this.loadPerformance(); return; }
     if (this.activeView() === 'sleep') { this.loadSleep(); return; }
     if (this.activeView() === 'vo2') { this.loadVo2(); return; }
@@ -83,7 +93,7 @@ export class RunningTrends implements OnInit, OnDestroy {
     });
   }
 
-  protected selectView(view: 'consistency' | 'performance' | 'sleep' | 'vo2'): void {
+  protected selectView(view: 'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement'): void {
     this.metricRequest?.unsubscribe();
     this.activeView.set(view);
     this.load();
@@ -136,7 +146,7 @@ export class RunningTrends implements OnInit, OnDestroy {
     this.load();
   }
 
-  private buildMetricChart<T extends SleepTrendPoint | Vo2TrendPoint>(points: T[], metric: 'sleep' | 'vo2', rangeStart?: string, rangeEnd?: string): MetricChart {
+  private buildMetricChart<T extends SleepTrendPoint | Vo2TrendPoint>(points: T[], metric: 'sleep' | 'vo2' | 'movement', rangeStart?: string, rangeEnd?: string): MetricChart {
     const valueKey = metric === 'sleep' ? 'averageSleepHours' : 'value';
     let values = points.map(point => ({ dateText: 'month' in point ? point.month : point.date, date: Date.parse(('month' in point ? point.month : point.date) + 'T00:00:00Z'), value: ('averageSleepHours' in point ? point.averageSleepHours : point.value) as number | null, point, repeated: 1 }))
       .filter((item): item is { dateText: string; date: number; value: number; point: T; repeated: number } => Number.isFinite(item.date) && item.value !== null && item.value > 0 && Number.isFinite(item.value));

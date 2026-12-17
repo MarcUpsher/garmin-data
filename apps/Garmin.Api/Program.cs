@@ -1,3 +1,4 @@
+using Garmin.Api;
 using Garmin.Api.Endpoints;
 using Garmin.Data;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,9 @@ Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
 
 builder.Services.AddDbContext<GarminDbContext>(options =>
     options.UseSqlite($"Data Source={databasePath}"));
+builder.Services.AddHttpClient<GarminConnectSteps>()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddSingleton<GarminBluetooth>();
 builder.Services.AddCors(options => options.AddPolicy("local-angular", policy => policy
     .WithOrigins("http://localhost:4200", "http://127.0.0.1:4200")
     .AllowAnyHeader()
@@ -24,9 +28,17 @@ app.UseCors("local-angular");
 var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
 if (File.Exists(Path.Combine(webRoot, "index.html")))
 {
+    var staticOptions = new StaticFileOptions
+    {
+        OnPrepareResponse = context =>
+        {
+            if (context.File.Name == "index.html")
+                context.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    };
     app.UseDefaultFiles();
-    app.UseStaticFiles();
-    app.MapFallbackToFile("index.html");
+    app.UseStaticFiles(staticOptions);
+    app.MapFallbackToFile("index.html", staticOptions);
 }
 // Unknown API routes must return 404 instead of the Angular entry page.
 app.Map("/api/{**path}", () => Results.NotFound());
@@ -41,7 +53,7 @@ using var syncLock = new SemaphoreSlim(1, 1);
 app.MapActivitiesEndpoints();
 app.MapTrendsEndpoints(syncLock);
 app.MapWellnessEndpoints(syncLock);
-app.MapSyncEndpoints(syncLock);
+app.MapSyncEndpoints(syncLock, GarminConnectSteps.KeyPath(databasePath));
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();

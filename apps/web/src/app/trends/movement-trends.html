@@ -1,0 +1,36 @@
+<section aria-labelledby="movement-title">
+  <div class="intro"><p class="eyebrow">MOVEMENT</p><h2 id="movement-title">How far are you moving on foot?</h2><p>Compare steps with estimated distance on foot. Recorded walks and runs replace their share of daily steps; remaining steps use your walking step length.</p></div>
+  <div class="controls">
+    <div class="buttons" aria-label="Movement period grouping"><button type="button" [class.selected]="bucket() === 'month'" [attr.aria-pressed]="bucket() === 'month'" (click)="bucket.set('month')">Monthly</button><button type="button" [class.selected]="bucket() === 'week'" [attr.aria-pressed]="bucket() === 'week'" (click)="bucket.set('week')">Weekly</button></div>
+    <div class="buttons" aria-label="Movement chart metric"><button type="button" [class.selected]="metric() === 'km'" [attr.aria-pressed]="metric() === 'km'" (click)="metric.set('km')">Estimated km</button><button type="button" [class.selected]="metric() === 'steps'" [attr.aria-pressed]="metric() === 'steps'" (click)="metric.set('steps')">Steps</button></div>
+    <label>Walking step length <span><input type="number" min="0.2" max="1.5" step="0.01" [value]="settings.stepLength()" (change)="changeLength($any($event.target).value)" [attr.aria-invalid]="inputError()"> m / step</span></label>
+  </div>
+  @if (inputError()) { <p role="alert">Enter a step length between 0.2 and 1.5 metres.</p> }
+  <p class="note">Starting assumption: 0.75 m per step. This editable setting is saved in this browser and also applies to Daily health. Changing it recalculates history.</p>
+  @if (loading()) { <p role="status" class="state">Calculating movement…</p> }
+  @else if (error()) { <p role="alert" class="state">Could not load movement history. <button type="button" (click)="retry()">Retry</button></p> }
+  @else if (response(); as data) {
+    <div class="summary"><div><small>Estimated distance on foot · collected days</small><strong>{{ total() === null ? '—' : (total() | number:'1.1-1') }} <span>km</span></strong></div><p>{{ coverage().complete }} complete days · {{ coverage().partial }} partial · {{ coverage().missing }} missing<br><small>{{ data.rangeStart | date:'dd MMM yyyy':'UTC' }}–{{ data.rangeEnd | date:'dd MMM yyyy':'UTC' }} (end exclusive)</small></p></div>
+    @if (total() === null) { <p class="state">No daily step totals in this range. Sync your watch or import Connect daily history.</p> }
+    <div class="chart" aria-label="Movement by period">
+      @for (bar of periods(); track bar.startDate) {
+        <button type="button" class="bar-row" [class.selected]="selected()?.startDate === bar.startDate" [attr.aria-pressed]="selected()?.startDate === bar.startDate" (click)="selected.set(bar)">
+          <span class="label">{{ bar.label }}</span><span class="track"><span class="fill" [class.incomplete]="bar.partialDays > 0 || bar.missingDays > 0" [style.width.%]="(value(bar) ?? 0) / maximum() * 100"></span></span>
+          <span class="value">{{ value(bar) === null ? '—' : (value(bar) | number:(metric() === 'km' ? '1.1-1' : '1.0-0')) }} {{ metric() === 'km' && value(bar) !== null ? 'km' : '' }}</span>
+          <small>{{ bar.completeDays }} complete · {{ bar.partialDays }} partial · {{ bar.missingDays }} missing</small>
+        </button>
+      }
+    </div>
+    <p class="note">Bars sum collected days only. Striped bars have partial or missing days; missing periods stay blank. Select a period for its daily breakdown.</p>
+    @if (selected(); as selected) {
+      <div class="detail"><h3>{{ selected.label }}</h3><p>{{ selected.completeDays }} complete days · {{ selected.partialDays }} partial · {{ selected.missingDays }} missing · {{ selected.stepOnlyDays }} step-only estimates</p>
+        <div class="table-scroll"><table><thead><tr><th>Date</th><th>Steps</th><th>Estimated km</th><th>Recorded km used</th><th>Estimated walking km</th><th>Method</th></tr></thead><tbody>
+          @for (day of rows(); track day.calendarDate) {
+            <tr><th>{{ day.calendarDate | date:'dd MMM':'UTC' }} @if (day.partial) { <span class="badge">Partial</span> }</th><td>{{ day.totalSteps === null ? '—' : (day.totalSteps | number) }}</td><td>{{ day.estimatedKm === null ? '—' : (day.estimatedKm | number:'1.1-1') }}</td><td>{{ day.method === 'combined' ? (day.recordedKm | number:'1.1-1') : '—' }}</td><td>{{ day.estimatedWalkingKm === null ? '—' : (day.estimatedWalkingKm | number:'1.1-1') }}</td><td>{{ method(day) }}<small>{{ day.reason }}</small></td></tr>
+          }
+        </tbody></table></div>
+      </div>
+    }
+  }
+  <details><summary>How the estimate works</summary><p>Distance = recorded walking/running kilometres + (daily steps − activity steps) × walking step length. Hidden activities still count because their steps remain in the daily total. Cycling and other sports are excluded.</p><p>If activity steps cannot be reconciled, the whole day uses steps × walking step length. This can underestimate running distance. Partial days with activities, activities crossing midnight, overlapping activities and inconsistent totals also use this fallback. Days without step totals have no estimate.</p><p>Local activity dates are used when available. Otherwise UTC starts use the app’s configured time zone. This is an estimate, affected by step detection, gait and watch coverage.</p></details>
+</section>

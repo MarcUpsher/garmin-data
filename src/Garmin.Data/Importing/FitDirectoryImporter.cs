@@ -12,7 +12,28 @@ public static class FitDirectoryImporter
 {
     private static readonly TimeSpan FingerprintTrustPeriod = TimeSpan.FromDays(30);
 
-    public static async Task<FitImportResult> ImportAsync(string inputDirectory, GarminDbContext db,
+    public static Task<FitImportResult> ImportAsync(string inputDirectory, GarminDbContext db,
+        CancellationToken cancellationToken = default) => ImportAsync(inputDirectory, db, null, cancellationToken);
+
+    public static Task<FitImportResult> ImportBluetoothAsync(string inputDirectory, GarminDbContext db,
+        string address, CancellationToken cancellationToken = default) =>
+        ImportAsync(inputDirectory, db, BluetoothDeviceKey(address), cancellationToken);
+
+    public static async Task<Dictionary<string, long>> KnownBluetoothActivitiesAsync(GarminDbContext db,
+        string address, CancellationToken cancellationToken)
+    {
+        var deviceKey = BluetoothDeviceKey(address);
+        var cutoff = DateTime.UtcNow - FingerprintTrustPeriod;
+        var files = await db.ImportedDeviceFiles.AsNoTracking()
+            .Where(file => file.DeviceKey == deviceKey && file.LastVerifiedAtUtc >= cutoff)
+            .Select(file => new { file.RelativePath, file.FileSizeBytes })
+            .ToListAsync(cancellationToken);
+        return files.ToDictionary(file => Path.GetFileName(file.RelativePath), file => file.FileSizeBytes, StringComparer.Ordinal);
+    }
+
+    private static string BluetoothDeviceKey(string address) => $"Bluetooth:{address.ToUpperInvariant()}";
+
+    private static async Task<FitImportResult> ImportAsync(string inputDirectory, GarminDbContext db, string? sourceKey,
         CancellationToken cancellationToken = default)
     {
         var activityDirectory = ResolveActivityDirectory(inputDirectory);
@@ -20,7 +41,7 @@ public static class FitDirectoryImporter
             throw new DirectoryNotFoundException($"Garmin activity folder not found: {activityDirectory}");
 
         var deviceRoot = ResolveDeviceRoot(activityDirectory);
-        var deviceKey = deviceRoot;
+        var deviceKey = sourceKey ?? deviceRoot;
         var indexedFiles = await db.ImportedDeviceFiles
             .Where(x => x.DeviceKey == deviceKey)
             .ToDictionaryAsync(x => x.RelativePath, StringComparer.Ordinal, cancellationToken);

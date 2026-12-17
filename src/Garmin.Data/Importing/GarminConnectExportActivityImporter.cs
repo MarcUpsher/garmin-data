@@ -186,8 +186,7 @@ public static class GarminConnectExportActivityImporter
                     if (decoded.StartedAtUtc is { } fitStart
                         && byStartTime.TryGetValue(DateTime.SpecifyKind(fitStart, DateTimeKind.Utc), out var existingId))
                     {
-                        var canonical = new Activity { Id = existingId, SourceKind = "", SourceSha256 = "", OriginalFileName = "" };
-                        db.Attach(canonical);
+                        var canonical = await db.Activities.SingleAsync(x => x.Id == existingId, cancellationToken);
                         canonical.FitSha256 = actualHash;
                         CopyWhenMissing(decoded, canonical);
 
@@ -314,11 +313,7 @@ public static class GarminConnectExportActivityImporter
             {
                 var decoded = FitActivityDecoder.Decode(filename, bytes, actualHash);
                 var efforts = PerformanceEffortCalculator.Calculate(decoded);
-                var canonical = new Activity
-                {
-                    Id = activityId, SourceKind = "", SourceSha256 = "", OriginalFileName = ""
-                };
-                db.Attach(canonical);
+                var canonical = await db.Activities.SingleAsync(x => x.Id == activityId, cancellationToken);
                 canonical.FitSha256 = actualHash;
                 CopyWhenMissing(decoded, canonical);
                 foreach (var lap in decoded.Laps)
@@ -407,6 +402,7 @@ public static class GarminConnectExportActivityImporter
 
     private static void CopyWhenMissing(Activity from, Activity to)
     {
+        to.Steps ??= from.Steps;
         to.DistanceMeters ??= from.DistanceMeters;
         to.ElapsedTimeSeconds ??= from.ElapsedTimeSeconds;
         to.TimerTimeSeconds ??= from.TimerTimeSeconds;

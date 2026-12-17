@@ -14,8 +14,17 @@
       <button type="button" role="tab" [attr.aria-selected]="activeView() === 'performance'" [class.selected]="activeView() === 'performance'" (click)="selectView('performance')">Performance</button>
       <button type="button" role="tab" [attr.aria-selected]="activeView() === 'sleep'" [class.selected]="activeView() === 'sleep'" (click)="selectView('sleep')">Sleep</button>
       <button type="button" role="tab" [attr.aria-selected]="activeView() === 'vo2'" [class.selected]="activeView() === 'vo2'" (click)="selectView('vo2')">VO₂ Max</button>
+      <button type="button" role="tab" [attr.aria-selected]="activeView() === 'movement'" [class.selected]="activeView() === 'movement'" (click)="selectView('movement')">Movement</button>
     </div>
 
+    @if (activeView() === 'movement') {
+      <div class="trend-controls"><div class="control-group" role="group" aria-label="Movement date range">
+        <button type="button" [class.selected]="period() === '6m'" (click)="selectPeriod('6m')">6 months</button>
+        <button type="button" [class.selected]="period() === '1y'" (click)="selectPeriod('1y')">1 year</button>
+        <button type="button" [class.selected]="period() === 'all'" (click)="selectPeriod('all')">All time</button>
+      </div></div>
+      <app-movement-trends [period]="period()" />
+    }
     @if (activeView() === 'consistency') {
     <section class="trend-section" aria-labelledby="consistency-title">
       <div class="section-intro"><div><p class="section-kicker">CONSISTENCY</p><h2 id="consistency-title">How much are you running?</h2><p>Monthly distance includes zero-activity periods. The 6-month and 1-year ranges are rolling, so edge months may be partial.</p></div></div>
@@ -101,7 +110,7 @@
             <button type="button" [class.selected]="period() === '1y'" (click)="selectPeriod('1y')">1 year</button>
             <button type="button" [class.selected]="period() === 'all'" (click)="selectPeriod('all')">All time</button>
           </div>
-          <button class="update-efforts" type="button" [disabled]="rebuilding()" (click)="rebuildPerformance()">{{ rebuilding() ? 'Updating…' : 'Update efforts' }}</button>
+          <button class="update-efforts" type="button" [disabled]="rebuilding() || syncPhase()" (click)="rebuildPerformance()">{{ rebuilding() || syncPhase() === 'performance' ? 'Updating…' : 'Update efforts' }}</button>
         </div>
 
         @if (rebuildMessage()) { <p class="rebuild-message" role="status">{{ rebuildMessage() }}</p> }
@@ -111,7 +120,7 @@
           <div class="trend-state" aria-live="polite">Loading performance efforts…</div>
         } @else if (performance(); as result) {
           @if (result.points.length === 0) {
-            <div class="trend-state no-efforts"><div><strong>No current efforts for this range yet.</strong><p>Click Update efforts to rebuild results after a calculation change. Runs with enough FIT samples can show rolling efforts; matching full-distance runs can show their recorded elapsed time.</p></div></div>
+            <div class="trend-state no-efforts"><div><strong>No current efforts for this range yet.</strong><p>Sync your watch or click Update efforts to rebuild results. Runs with enough FIT samples can show rolling efforts; matching full-distance runs can show their recorded elapsed time.</p></div></div>
           } @else {
             <div class="chart-card performance-card">
               <div class="chart-summary">

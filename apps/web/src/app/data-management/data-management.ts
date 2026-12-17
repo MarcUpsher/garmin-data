@@ -1,8 +1,10 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ActivityService } from '../shared/activity.service';
 import { WellnessImportResult, WellnessImportStatus } from '../shared/activity.models';
+import { WatchSyncService } from '../shared/watch-sync.service';
 
 @Component({
   selector: 'app-data-management',
@@ -17,6 +19,10 @@ export class DataManagement implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly result = signal<WellnessImportResult | null>(null);
+
+  constructor() {
+    inject(WatchSyncService).finished$.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
+  }
 
   ngOnInit(): void { this.refresh(); }
 

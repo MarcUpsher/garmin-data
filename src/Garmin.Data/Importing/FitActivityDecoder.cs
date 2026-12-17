@@ -49,6 +49,7 @@ public static class FitActivityDecoder
             TimerTimeSeconds = Number(session.GetTotalTimerTime()),
             DistanceMeters = Number(session.GetTotalDistance()),
             Calories = Integer(session.GetTotalCalories()),
+            Steps = ReadSteps(session),
             AverageHeartRateBpm = Integer(session.GetAvgHeartRate()),
             MaximumHeartRateBpm = Integer(session.GetMaxHeartRate()),
             AverageSpeedMetersPerSecond = Number(session.GetEnhancedAvgSpeed()) ?? Number(session.GetAvgSpeed()),
@@ -94,6 +95,16 @@ public static class FitActivityDecoder
         }
 
         return activity;
+    }
+
+    // FIT total_strides counts full gait cycles (two footfalls), including walking.
+    // Match the first session used for the other activity summary values.
+    internal static int? ReadSteps(SessionMesg session)
+    {
+        if (session.GetSport() is not (Dynastream.Fit.Sport.Running or Dynastream.Fit.Sport.Walking))
+            return null;
+        return session.GetTotalStrides() is { } strides && strides <= int.MaxValue / 2
+            ? (int)strides * 2 : null;
     }
 
     private static System.DateTime? AsUtc(Dynastream.Fit.DateTime? value) => value is null

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { ActivityRow, ActivityLap, ActivitySample, ActivitySegmentSummary, ActivityDetails, ActivityDetailResponse, ActivityPage, RunningConsistencyBucket, RunningConsistencyResponse, RunningPerformancePoint, RunningPerformanceResponse, PerformanceRebuildResult, SleepTrendPoint, SleepTrendResponse, Vo2TrendPoint, Vo2TrendResponse, WellnessImportResult, WellnessImportStatus, SyncResult } from './activity.models';
+import { ActivityRow, ActivityLap, ActivitySample, ActivitySegmentSummary, ActivityDetails, ActivityDetailResponse, ActivityPage, RunningConsistencyBucket, RunningConsistencyResponse, RunningPerformancePoint, RunningPerformanceResponse, PerformanceRebuildResult, SleepTrendPoint, SleepTrendResponse, Vo2TrendPoint, Vo2TrendResponse, WellnessImportResult, WellnessImportStatus } from './activity.models';
 
 @Injectable({ providedIn: 'root' })
 export class ActivityService {
@@ -45,5 +45,4 @@ export class ActivityService {
   setActivityHidden(id: number, isHidden: boolean): Observable<void> {
     return this.http.put<void>(`/api/activities/${id}/hidden`, { isHidden });
   }
-  syncWatch(): Observable<SyncResult> { return this.http.post<SyncResult>('/api/sync', {}); }
 }

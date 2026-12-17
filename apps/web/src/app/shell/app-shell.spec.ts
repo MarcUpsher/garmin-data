@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AppShell } from './app-shell';
@@ -81,5 +81,35 @@ describe('AppShell routing', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.app-shell').classList.contains('dark-theme')).toBe(false);
     expect(localStorage.getItem('garmin-theme')).toBe('light');
+  });
+
+  it('renders sync feedback across routes and keeps errors visible until dismissed', async () => {
+    const fixture = TestBed.createComponent(AppShell);
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+    http.expectOne(request => request.url === '/api/activities').flush({ items: [], totalCount: 0 });
+    const shell = fixture.nativeElement as HTMLElement;
+    shell.querySelector<HTMLButtonElement>('.sync-button')!.click();
+    const sync = http.expectOne('/api/sync?progress=true');
+    const phase = '{"phase":"bluetooth"}\n';
+    sync.event({ type: HttpEventType.DownloadProgress, loaded: phase.length, partialText: phase });
+    fixture.detectChanges();
+    expect(shell.querySelector('.watch-sync-toast [role=status]')?.textContent)
+      .toContain('No watch mounted over USB. Syncing workouts and watch data over Bluetooth');
+
+    await router.navigateByUrl('/data');
+    fixture.detectChanges();
+    http.expectOne('/api/wellness/status').flush({});
+    sync.flush(phase + '{"error":"The watch did not respond over Bluetooth."}\n');
+    http.expectOne('/api/wellness/status').flush({});
+    fixture.detectChanges();
+    expect(shell.querySelector('.watch-sync-toast [role=alert]')?.textContent).toContain('The watch did not respond');
+    shell.querySelector<HTMLButtonElement>('.watch-sync-toast button')!.click();
+    fixture.detectChanges();
+    expect(shell.querySelector('.watch-sync-toast')).toBeNull();
+    http.verify();
   });
 });

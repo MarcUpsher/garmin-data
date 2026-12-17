@@ -4,13 +4,30 @@ using Microsoft.EntityFrameworkCore;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
+    Console.WriteLine("       Garmin.Import backfill-activity-steps --database <existing.db> [--apply]");
     Console.WriteLine("Usage: Garmin.Import <FIT-directory-or-watch-mount|Garmin-CSV-file> [--database <path>]");
+    Console.WriteLine("       Garmin.Import import-watch-wellness <GARMIN-directory> [--database <path>]");
     Console.WriteLine("Reads FIT files from GARMIN/Activity or imports Garmin Connect activity summaries from CSV.");
     Console.WriteLine("       Garmin.Import catalog-fit <FIT-archive.zip-or-directory> [--output <catalog.csv>]");
     Console.WriteLine("Catalogs FIT files in ZIP archives without importing them or extracting the archives.");
     Console.WriteLine("       Garmin.Import import-garmin-export <DI_CONNECT-directory> [--catalog <catalog.csv>] [--database <path>] [--supplement-database <old.db>]");
     Console.WriteLine("Rebuilds canonical activities by linking Garmin Connect summaries with matching FIT files.");
     return args.Length == 0 ? 2 : 0;
+}
+
+if (args[0].Equals("backfill-activity-steps", StringComparison.OrdinalIgnoreCase))
+{
+    var path = GetOption(args, "--database");
+    if (path is null || !File.Exists(path)) { Console.Error.WriteLine("Supply --database <existing.db> [--apply]. Without --apply this is a dry run."); return 2; }
+    var apply = args.Contains("--apply");
+    var backfillOptions = new DbContextOptionsBuilder<GarminDbContext>()
+        .UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = Path.GetFullPath(path),
+            Mode = apply ? Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite : Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly }.ToString()).Options;
+    await using var backfillDb = new GarminDbContext(backfillOptions);
+    var result = await ActivityStepsBackfill.RunAsync(backfillDb, apply);
+    Console.WriteLine($"{(apply ? "Applied" : "Dry run")}: examined {result.Examined}, {(apply ? "updated" : "would update")} {result.Updated}, left missing {result.Missing}.");
+    foreach (var error in result.Errors) Console.Error.WriteLine(error);
+    return result.Errors.Count == 0 ? 0 : 1;
 }
 
 if (args[0].Equals("catalog-fit", StringComparison.OrdinalIgnoreCase))
@@ -80,8 +97,14 @@ if (args[0].Equals("import-garmin-export", StringComparison.OrdinalIgnoreCase))
     return exportResult.Failed == 0 ? 0 : 1;
 }
 
+var wellnessOnly = args[0].Equals("import-watch-wellness", StringComparison.OrdinalIgnoreCase);
+if (wellnessOnly)
+{
+    if (args.Length < 2) { Console.Error.WriteLine("Supply the GARMIN directory."); return 2; }
+    args = args[1..];
+}
 var inputPath = Path.GetFullPath(args[0]);
-var isCsv = Path.GetExtension(inputPath).Equals(".csv", StringComparison.OrdinalIgnoreCase);
+var isCsv = !wellnessOnly && Path.GetExtension(inputPath).Equals(".csv", StringComparison.OrdinalIgnoreCase);
 var sourceDirectory = isCsv ? null : FitDirectoryImporter.ResolveActivityDirectory(args[0]);
 if (isCsv ? !File.Exists(inputPath) : !Directory.Exists(sourceDirectory))
 {
@@ -103,6 +126,13 @@ await using var db = new GarminDbContext(options);
 await db.Database.MigrateAsync();
 
 Console.WriteLine($"SQLite database: {databasePath}");
+
+if (wellnessOnly)
+{
+    var wellness = await FitWellnessImporter.ImportAsync(inputPath, db);
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(wellness));
+    return wellness.Failed == 0 ? 0 : 1;
+}
 
 if (isCsv)
 {

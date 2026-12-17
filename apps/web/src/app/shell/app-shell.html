@@ -6,11 +6,12 @@
     </a>
     <div class="nav-label">LIBRARY</div>
     <nav class="primary-nav" aria-label="Main navigation">
-      <a class="nav-item" [class.active]="!isTrends() && !isData()" routerLink="/" aria-label="Activities" title="Activities" [attr.aria-current]="!isTrends() && !isData() ? 'page' : null">
+      <a class="nav-item" [class.active]="!isTrends() && !isData() && !isHealth()" routerLink="/" aria-label="Activities" title="Activities" [attr.aria-current]="!isTrends() && !isData() && !isHealth() ? 'page' : null">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 3v4M16 3v4M4 10h16M8 14h2m4 0h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         <span>Activities</span>@if (activityCount() !== null) { <span class="nav-count">{{ activityCount() }}</span> }
       </a>
       <a class="nav-item" [class.active]="isTrends()" routerLink="/trends" aria-label="Trends" title="Trends" [attr.aria-current]="isTrends() ? 'page' : null"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Trends</span></a>
+      <a class="nav-item" [class.active]="isHealth()" routerLink="/health" aria-label="Daily health" title="Daily health" [attr.aria-current]="isHealth() ? 'page' : null"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Daily health</span></a>
       <a class="nav-item" [class.active]="isData()" routerLink="/data" aria-label="Data &amp; Imports" title="Data &amp; Imports" [attr.aria-current]="isData() ? 'page' : null"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="5" rx="7.5" ry="3" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 5v7c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5M4.5 12v7c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-7" stroke="currentColor" stroke-width="1.6"/></svg><span>Data &amp; Imports</span></a>
     </nav>
     <div class="sidebar-spacer"></div>
@@ -19,4 +20,12 @@
   </aside>
 
   <div class="page-content"><router-outlet /></div>
+  @if (watchSync.notice(); as notice) {
+    <aside class="watch-sync-toast" [class.sync-warning]="notice.kind === 'warning' || notice.kind === 'error'">
+      <span [attr.role]="notice.kind === 'error' ? 'alert' : 'status'">{{ notice.message }}</span>
+      @if (notice.kind !== 'progress') {
+        <button type="button" (click)="watchSync.dismissNotice()" aria-label="Dismiss sync message">Dismiss</button>
+      }
+    </aside>
+  }
 </div>

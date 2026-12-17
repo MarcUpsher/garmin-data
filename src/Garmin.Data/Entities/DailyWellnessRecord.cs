@@ -2,6 +2,8 @@ namespace Garmin.Data.Entities;
 
 public sealed class DailyWellnessRecord
 {
+    public const string GarminConnectApiSource = "GarminConnectApi";
+
     public long Id { get; set; }
     public required string SourceRecordHash { get; set; }
     public required string SourceFileName { get; set; }

@@ -11,6 +11,8 @@ var temp = Path.Combine(Path.GetTempPath(), $"garmin-checks-{Guid.NewGuid():N}")
 Directory.CreateDirectory(temp);
 try
 {
+    MovementChecks.Run();
+    await ActivityStepsChecks.Run(temp);
     var options = new DbContextOptionsBuilder<GarminDbContext>()
         .UseSqlite($"Data Source={Path.Combine(temp, "checks.db")}").Options;
     await using var db = new GarminDbContext(options);
@@ -40,6 +42,7 @@ try
         && FitActivityType.FromSport(10, 0) is null
         && FitActivityType.FromSport(99, 0) is null,
         "FIT sport and sub-sport codes map without guessing unknown types");
+    await WatchWellnessChecks.Run(temp, db);
     var root = Path.Combine(temp, "DI_CONNECT");
     foreach (var folder in new[] { "DI-Connect-Wellness", "DI-Connect-Aggregator", "DI-Connect-Metrics" })
         Directory.CreateDirectory(Path.Combine(root, folder));
@@ -179,6 +182,25 @@ try
         "Repeated USB import keeps the existing classifications");
     Check(FitActivityDecoder.Decode("archived.fit", runFit, "archive-test").ActivityType == "running",
         "FIT archive decoding uses the same sport mapping");
+
+    const string bluetoothAddress = "00:00:00:00:00:01";
+    var bluetoothRoot = Path.Combine(temp, "bluetooth", "GARMIN");
+    var bluetoothActivities = Directory.CreateDirectory(Path.Combine(bluetoothRoot, "Activity"));
+    var existingWorkout = Path.Combine(bluetoothActivities.FullName, "activity-20261213-200000-00042.fit");
+    var newWorkout = Path.Combine(bluetoothActivities.FullName, "activity-20261213-201000-00043.fit");
+    var cyclingFit = CreateFit(Dynastream.Fit.Sport.Cycling, Dynastream.Fit.SubSport.Generic);
+    await File.WriteAllBytesAsync(existingWorkout, runFit);
+    await File.WriteAllBytesAsync(newWorkout, cyclingFit);
+    var bluetoothSync = await FitDirectoryImporter.ImportBluetoothAsync(bluetoothRoot, db, bluetoothAddress);
+    var knownBluetooth = await FitDirectoryImporter.KnownBluetoothActivitiesAsync(db, bluetoothAddress, default);
+    Check(bluetoothSync.Imported == 1 && bluetoothSync.Skipped == 1 && bluetoothSync.Failed == 0
+        && knownBluetooth[Path.GetFileName(existingWorkout)] == runFit.Length
+        && knownBluetooth[Path.GetFileName(newWorkout)] == cyclingFit.Length,
+        "Bluetooth imports a new workout, skips USB duplicates and indexes both downloads");
+    await File.WriteAllBytesAsync(Path.Combine(newWatch, "cycling.fit"), cyclingFit);
+    var laterUsb = await FitDirectoryImporter.ImportAsync(newWatch, db);
+    Check(laterUsb.Imported == 0 && laterUsb.Skipped == 3 && laterUsb.Failed == 0,
+        "USB skips a workout that was already imported from Bluetooth");
 
     if (args.Length == 2)
     {

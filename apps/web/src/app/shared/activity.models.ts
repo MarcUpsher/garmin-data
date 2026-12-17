@@ -111,8 +111,25 @@ export interface Vo2TrendPoint { id: number; date: string; value: number | null;
 export interface Vo2TrendResponse { points: Vo2TrendPoint[]; recordCount: number; rangeStart: string; rangeEnd: string; }
 export interface WellnessImportResult { sleepAdded: number; dailyWellnessAdded: number; vo2MaxAdded: number; dailyWellnessUpdated: number; skipped: number; invalid: number; firstDate: string | null; lastDate: string | null; }
 export interface WellnessImportStatus {
+  connectStepsConfigured: boolean;
   sleepRecords: number; sleepFirstDate: string | null; sleepLastDate: string | null;
   dailyWellnessRecords: number; dailyWellnessNeedsUpdate: number; wellnessFirstDate: string | null; wellnessLastDate: string | null;
   vo2MaxRecords: number; vo2FirstDate: string | null; vo2LastDate: string | null;
 }
-export interface SyncResult { imported: number; skipped: number; failed: number; recordCount: number; lapCount: number; filesScanned: number; filesHashed: number; errors: string[]; mount: string | null; }
+export interface WatchWellnessSyncResult { filesScanned: number; archived: number; skipped: number; failed: number; measurements: Record<string, { imported: number; updated: number; skipped: number }>; errors: string[]; }
+export interface SyncResult {
+  wellness?: WatchWellnessSyncResult | null;
+  bluetooth?: { error: string | null } | null;
+  connectSteps?: { added: number; updated: number; error: string | null } | null;
+  movement: { examined: number; updated: number; missing: number; errors: string[] };
+  performance: PerformanceRebuildResult;
+  imported: number;
+  skipped: number;
+  failed: number;
+  recordCount: number;
+  lapCount: number;
+  filesScanned: number;
+  filesHashed: number;
+  errors: string[];
+  mount: string | null;
+}

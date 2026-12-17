@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivityService } from '../shared/activity.service';
 import { ActivityPage, ActivityRow, SyncResult } from '../shared/activity.models';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -13,6 +14,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { ConfirmHideActivityDialog } from './confirm-hide-activity-dialog';
 import { activityTypeLabel } from '../shared/activity-type-label';
 import { ThemeService } from '../shared/theme.service';
+import { WatchSyncService } from '../shared/watch-sync.service';
 
 @Component({ imports: [DatePipe, RouterLink, RouterOutlet, MatButtonModule, MatCardModule, MatFormFieldModule, MatSelectModule, MatSnackBarModule, MatDialogModule, MatRadioModule], selector: 'app-activity-list', styleUrl: './activity-list.scss', templateUrl: './activity-list.html' })
 export class ActivityList implements OnInit {
@@ -22,7 +24,8 @@ export class ActivityList implements OnInit {
   protected readonly page = signal<ActivityPage | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly syncing = signal(false);
+  private readonly watchSync = inject(WatchSyncService);
+  protected readonly syncPhase = this.watchSync.phase;
   protected readonly syncMessage = signal<string | null>(null);
   protected readonly selectedType = signal('running');
   protected readonly selectedDay = signal<number | ''>('');
@@ -33,6 +36,14 @@ export class ActivityList implements OnInit {
   protected readonly pageNumber = signal(1);
   protected readonly pageSize = 25;
   protected readonly Math = Math;
+
+  constructor() {
+    this.watchSync.finished$.pipe(takeUntilDestroyed()).subscribe(result => {
+      if (result) this.syncMessage.set(this.syncSummary(result));
+      this.pageNumber.set(1);
+      this.load();
+    });
+  }
 
   ngOnInit(): void { this.load(); }
 
@@ -49,27 +60,8 @@ export class ActivityList implements OnInit {
   }
 
   protected syncWatch(): void {
-    this.syncing.set(true);
     this.syncMessage.set(null);
-    this.service.syncWatch().subscribe({
-      next: (result) => {
-        this.syncing.set(false);
-        this.syncMessage.set(this.syncSummary(result));
-        this.pageNumber.set(1);
-        this.load();
-      },
-      error: (response: { error?: { message?: string; detail?: string } }) => {
-        this.syncing.set(false);
-        const message = response.error?.message ?? response.error?.detail ?? 'Could not sync the watch. Check that it is plugged in and mounted, then try again.';
-        this.snackBar.open(message, 'Dismiss', {
-          duration: 3000,
-          horizontalPosition: 'end',
-          verticalPosition: 'top',
-          panelClass: ['sync-error-toast', this.darkTheme() ? 'dark' : 'light'],
-          politeness: 'assertive',
-        });
-      },
-    });
+    this.watchSync.start();
   }
 
   protected toggleTheme(): void { this.theme.toggle(); }
@@ -78,9 +70,23 @@ export class ActivityList implements OnInit {
     const imported = `${result.imported} new ${result.imported === 1 ? 'activity' : 'activities'}`;
     const skipped = `${result.skipped} already imported`;
     const scan = `checked ${result.filesScanned} files and hashed ${result.filesHashed}`;
-    return result.failed > 0
+    const wellness = result.wellness;
+    const metricNames: Record<string, string> = {
+      'heart-rate': 'Heart rate', 'steps-counter': 'Step counters',
+      'resting-heart-rate': 'Resting heart rate', 'vo2-max': 'VO₂ Max'
+    };
+    const metrics = wellness ? ` Wellness: ${Object.entries(wellness.measurements).map(([kind, count]) => `${metricNames[kind] ?? kind}: ${count.imported} added, ${count.updated} updated, ${count.skipped} unchanged`).join('; ') || 'no new readings'}. ${wellness.archived} FIT versions archived, ${wellness.skipped} files unchanged, ${wellness.failed} failed.${wellness.errors[0] ? ` ${wellness.errors[0]}` : ''}` : '';
+    const movement = result.movement.updated ? ` Recovered step totals for ${result.movement.updated} activities.` : '';
+    const warning = result.movement.errors[0] ? ` Some step totals could not be recovered. ${result.movement.errors[0]}` : '';
+    const connect = result.connectSteps;
+    const cloud = !connect ? '' : connect.error ? ` ${connect.error}`
+      : ` Garmin Connect daily steps: ${connect.added} days added, ${connect.updated} updated.`;
+    const bluetooth = result.bluetooth?.error ? ` ${result.bluetooth.error}` : '';
+    const importSummary = !result.mount && !result.bluetooth ? 'No USB watch connected.'
+      : result.failed > 0
       ? `Imported ${imported}; skipped ${skipped}; ${result.failed} file${result.failed === 1 ? '' : 's'} could not be read. ${scan}.${result.errors[0] ? ` First error: ${result.errors[0]}` : ''}`
-      : `Sync complete: imported ${imported}, skipped ${skipped}; ${scan}.`;
+      : `${result.bluetooth ? 'Bluetooth sync' : 'Sync'} complete: imported ${imported}, skipped ${skipped}; ${scan}.`;
+    return importSummary + metrics + bluetooth + cloud + movement + warning;
   }
 
   protected changeType(type: string): void { this.selectedType.set(type); this.pageNumber.set(1); this.load(); }

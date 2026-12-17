@@ -653,6 +653,93 @@ namespace Garmin.Data.Data.Migrations
                     b.ToTable("Vo2MaxRecords");
                 });
 
+            modelBuilder.Entity("Garmin.Data.Entities.WatchFitArchive", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ArchivedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ParserVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RelativePath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("SourceBytes")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "RelativePath", "Sha256")
+                        .IsUnique();
+
+                    b.ToTable("WatchFitArchives");
+                });
+
+            modelBuilder.Entity("Garmin.Data.Entities.WatchMeasurement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ArchiveId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("CalendarDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDayEnd")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("SecondaryValue")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTime>("TimestampLocal")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("TimestampUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArchiveId");
+
+                    b.HasIndex("Kind", "CalendarDate");
+
+                    b.HasIndex("DeviceId", "Kind", "Channel", "TimestampUtc", "CalendarDate")
+                        .IsUnique();
+
+                    b.ToTable("WatchMeasurements");
+                });
+
             modelBuilder.Entity("Garmin.Data.Entities.ActivityExtraField", b =>
                 {
                     b.HasOne("Garmin.Data.Entities.Activity", "Activity")
@@ -728,6 +815,15 @@ namespace Garmin.Data.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Activity");
+                });
+
+            modelBuilder.Entity("Garmin.Data.Entities.WatchMeasurement", b =>
+                {
+                    b.HasOne("Garmin.Data.Entities.WatchFitArchive", null)
+                        .WithMany()
+                        .HasForeignKey("ArchiveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Garmin.Data.Entities.Activity", b =>

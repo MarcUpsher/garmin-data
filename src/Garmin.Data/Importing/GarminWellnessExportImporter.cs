@@ -23,7 +23,7 @@ public static class GarminWellnessExportImporter
             if (!Directory.Exists(Path.Combine(diConnectDirectory, folder)))
                 throw new DirectoryNotFoundException($"The export is missing {folder}.");
         var staleWellness = await db.DailyWellnessRecords
-            .Where(x => x.ImportVersion < CurrentWellnessImportVersion)
+            .Where(x => x.Source != DailyWellnessRecord.GarminConnectApiSource && x.ImportVersion < CurrentWellnessImportVersion)
             .ToDictionaryAsync(x => x.SourceRecordHash, cancellationToken);
         var sleepHashes = (await db.SleepRecords.Select(x => x.SourceRecordHash).ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
         var wellnessHashes = (await db.DailyWellnessRecords.Select(x => x.SourceRecordHash).ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);

@@ -95,3 +95,21 @@ To run automatically after boot, enable the host's Docker service once with
 container with Docker. A manually stopped container stays stopped until you run `docker compose
 start`. Database backups can use the same Python script with the container's current database as
 the source and a new destination directory.
+## Direct Bluetooth watch sync on Linux
+
+Publish the standalone Garmin protocol helper from the sibling `garmin-protocol-lab` checkout:
+
+```sh
+dotnet publish ../garmin-protocol-lab/GarminLab.csproj -c Release
+```
+
+Pair the watch to Linux using BlueZ and set `GARMIN_BLUETOOTH_ADDRESS` in the ignored `.env` to
+the paired watch address. Append `compose.bluetooth.yaml` to the Linux Compose configuration
+(`COMPOSE_FILE=compose.yaml:compose.linux.yaml:compose.bluetooth.yaml`). Set
+`GARMIN_BLUETOOTH_TOOL_DIR` if the helper's publish directory differs from the default.
+
+Run `docker compose up --build -d` from the app repository. The Bluetooth override gives the app
+access to the host BlueZ service and mounts the separately built helper. Keep the app published
+on loopback as in the default Compose file. Run **Sync watch** while the watch is unplugged to
+import available workouts, monitoring and metrics files. With the watch mounted over USB, the same button imports workouts and
+USB wellness readings.

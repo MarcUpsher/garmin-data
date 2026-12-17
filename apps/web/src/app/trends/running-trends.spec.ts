@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { WatchSyncService } from '../shared/watch-sync.service';
 import { RunningTrends } from './running-trends';
 
 describe('RunningTrends', () => {
@@ -10,6 +11,37 @@ describe('RunningTrends', () => {
       imports: [RunningTrends],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
+  });
+
+  it('opens Movement and reloads its date range without requesting running data', () => {
+    const fixture = TestBed.createComponent(RunningTrends); fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(r => r.url === '/api/trends/consistency').flush({ buckets: [] });
+    const page = fixture.nativeElement as HTMLElement;
+    [...page.querySelectorAll<HTMLButtonElement>('.view-tabs button')].find(b => b.textContent === 'Movement')!.click();
+    fixture.detectChanges();
+    http.expectOne(r => r.url === '/api/trends/movement' && r.params.get('period') === '6m').flush({ days: [], buckets: [] });
+    fixture.detectChanges();
+    page.querySelectorAll<HTMLButtonElement>('[aria-label="Movement date range"] button')[2].click(); fixture.detectChanges();
+    http.expectOne(r => r.url === '/api/trends/movement' && r.params.get('period') === 'all').flush({ days: [], buckets: [] });
+    http.expectNone(r => r.url === '/api/trends/consistency'); http.verify();
+  });
+
+  it('refreshes the open trend after a watch sync finishes', () => {
+    const fixture = TestBed.createComponent(RunningTrends);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(request => request.url === '/api/trends/consistency').flush({ buckets: [] });
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelectorAll<HTMLButtonElement>('.view-tabs button')[1].click();
+    http.expectOne(request => request.url === '/api/trends/performance').flush({ points: [] });
+
+    TestBed.inject(WatchSyncService).start();
+    http.expectOne('/api/sync?progress=true').flush(
+      '{"phase":"performance"}\n{"result":{"failed":0,"movement":{"errors":[]}}}\n'
+    );
+    http.expectOne(request => request.url === '/api/trends/performance').flush({ points: [] });
+    http.verify();
   });
 
   it('keeps inactive time visible and scales VO₂ Max to the observed values', async () => {

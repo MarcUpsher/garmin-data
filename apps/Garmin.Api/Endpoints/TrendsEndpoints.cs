@@ -11,6 +11,25 @@ internal static class TrendsEndpoints
 {
     public static void MapTrendsEndpoints(this IEndpointRouteBuilder app, SemaphoreSlim syncLock)
     {
+        app.MapGet("/api/trends/movement", async (string? period, string? bucket, double? stepLength,
+            GarminDbContext db, CancellationToken ct) =>
+        {
+            if (!TrendDateRange.IsValidPeriod(period)) return Results.BadRequest("period must be 6m, 1y, or all.");
+            var size = bucket ?? "month";
+            if (size is not ("month" or "week")) return Results.BadRequest("bucket must be month or week.");
+            var length = stepLength ?? MovementCalculator.DefaultStepLength;
+            if (!MovementCalculator.ValidStepLength(length)) return Results.BadRequest("stepLength must be between 0.2 and 1.5 metres.");
+            var exportDate = await db.DailyWellnessRecords.Where(x => x.TotalSteps != null)
+                .MinAsync(x => (DateOnly?)x.CalendarDate, ct);
+            var watchDate = await db.WatchMeasurements.Where(x => x.Kind == "steps-counter")
+                .MinAsync(x => (DateOnly?)x.CalendarDate, ct);
+            var earliest = new[] { exportDate, watchDate }.Where(x => x.HasValue).Min();
+            var range = TrendDateRange.Create(period, DateOnly.FromDateTime(DateTime.Today), earliest);
+            var days = await MovementData.Load(db, range.RangeStart, range.RangeEnd, length, ct);
+            return Results.Ok(new { range.RangeStart, range.RangeEnd, StepLength = length, Days = days,
+                Buckets = MovementCalculator.Buckets(days, range.RangeStart, range.RangeEnd, size) });
+        });
+
         app.MapGet("/api/trends/consistency", async (
             string? period,
             string? bucket,
@@ -201,23 +220,7 @@ internal static class TrendsEndpoints
                 return Results.Conflict(new { message = "Another import or trends rebuild is already running." });
             try
             {
-                var activityIds = await db.Activities.AsNoTracking()
-                    .Where(activity => activity.ActivityType == "running" || activity.Sport == 1)
-                    .Select(activity => activity.Id).ToListAsync(cancellationToken);
-                var effortCount = 0;
-                foreach (var activityId in activityIds)
-                {
-                    var activity = await db.Activities.Include(item => item.Records)
-                        .SingleAsync(item => item.Id == activityId, cancellationToken);
-                    db.ActivityPerformanceEfforts.RemoveRange(db.ActivityPerformanceEfforts.Where(item => item.ActivityId == activityId));
-                    var efforts = PerformanceEffortCalculator.Calculate(activity);
-                    db.ActivityPerformanceEfforts.AddRange(efforts);
-                    effortCount += efforts.Count;
-                    await db.SaveChangesAsync(cancellationToken);
-                    db.ChangeTracker.Clear();
-                }
-                return Results.Ok(new { activitiesProcessed = activityIds.Count, effortsUpdated = effortCount,
-                    algorithmVersion = PerformanceEffortCalculator.CurrentAlgorithmVersion });
+                return Results.Ok(await RebuildPerformanceAsync(db, cancellationToken));
             }
             finally { syncLock.Release(); }
         });
@@ -240,16 +243,42 @@ internal static class TrendsEndpoints
             if (!TrendDateRange.IsValidPeriod(period)) return Results.BadRequest("period must be 6m, 1y, or all.");
             var query = db.Vo2MaxRecords.AsNoTracking();
             if (!string.IsNullOrWhiteSpace(sport)) query = query.Where(x => x.Sport == sport);
-            var earliest = await query.OrderBy(x => x.CalendarDate)
-                .Select(x => (DateOnly?)x.CalendarDate).FirstOrDefaultAsync(cancellationToken);
+            var watchQuery = db.WatchMeasurements.AsNoTracking().Where(x => x.Kind == "vo2-max");
+            if (!string.IsNullOrWhiteSpace(sport)) watchQuery = watchQuery.Where(x => x.Channel == sport.ToUpper());
+            var merged = WatchWellnessHistory.MergeVo2(await query.ToListAsync(cancellationToken),
+                await watchQuery.ToListAsync(cancellationToken));
+            var earliest = merged.Count == 0 ? (DateOnly?)null : merged.Min(x => x.CalendarDate);
             var range = TrendDateRange.Create(period, DateOnly.FromDateTime(DateTime.Today), earliest);
-            var rows = await query.Where(x => x.CalendarDate >= range.RangeStart && x.CalendarDate < range.RangeEnd)
-                .OrderBy(x => x.CalendarDate).ThenBy(x => x.Sport).ThenBy(x => x.Id).ToListAsync(cancellationToken);
-            var points = rows.Select(x => new Vo2TrendPoint(
-                x.Id, x.CalendarDate.ToString("yyyy-MM-dd"), x.Vo2MaxValue, x.Sport, x.SubSport, x.DeviceId, x.MaxMet, x.IsCalibrated)).ToArray();
+            var points = merged.Where(x => x.CalendarDate >= range.RangeStart && x.CalendarDate < range.RangeEnd)
+                .Select(x => new Vo2TrendPoint(x.Id, x.CalendarDate.ToString("yyyy-MM-dd"), x.Vo2MaxValue,
+                    x.Sport, x.SubSport, x.DeviceId, x.MaxMet, x.IsCalibrated)).ToArray();
             return Results.Ok(new { points, recordCount = points.Length, range.RangeStart, range.RangeEnd });
         });
     }
+
+    internal static async Task<PerformanceRebuildResult> RebuildPerformanceAsync(GarminDbContext db,
+        CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var activityIds = await db.Activities.AsNoTracking()
+            .Where(activity => activity.ActivityType == "running" || activity.Sport == 1)
+            .Select(activity => activity.Id).ToListAsync(cancellationToken);
+        var effortCount = 0;
+        foreach (var activityId in activityIds)
+        {
+            var activity = await db.Activities.Include(item => item.Records)
+                .SingleAsync(item => item.Id == activityId, cancellationToken);
+            db.ActivityPerformanceEfforts.RemoveRange(db.ActivityPerformanceEfforts.Where(item => item.ActivityId == activityId));
+            var efforts = PerformanceEffortCalculator.Calculate(activity);
+            db.ActivityPerformanceEfforts.AddRange(efforts);
+            effortCount += efforts.Count;
+            await db.SaveChangesAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+        }
+        return new(activityIds.Count, effortCount, PerformanceEffortCalculator.CurrentAlgorithmVersion);
+    }
+
+    internal sealed record PerformanceRebuildResult(int ActivitiesProcessed, int EffortsUpdated, int AlgorithmVersion);
 
     private sealed record RunningTrendActivity(
         long Id,
