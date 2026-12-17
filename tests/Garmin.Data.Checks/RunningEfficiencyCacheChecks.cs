@@ -50,6 +50,27 @@ internal static class RunningEfficiencyCacheChecks
         var added = await reopened.RefreshAsync(db, terrain);
         Require(added.Status == RunningEfficiencyStatus.Ready && added.Reference == reference && added.Scores.Count == 22,
             "A later import adds its score without rebuilding the reference");
+        await reopened.SetExcludedAsync(later.Id, true, default);
+        var restarted = new RunningEfficiencyCache(path);
+        Require((await restarted.ReadAsync()).Status == RunningEfficiencyStatus.NotBuilt,
+            "A saved exclusion invalidates the old snapshot before refresh");
+        var filtered = await restarted.RefreshAsync(db, terrain);
+        var trend = RunningEfficiencyTrend.Build(filtered.Scores, start, end.AddDays(2));
+        Require(filtered.Status == RunningEfficiencyStatus.Ready && filtered.Reference == reference
+            && filtered.Exclusions.Single().Reason == RunningEfficiencyReason.ManuallyExcluded
+            && trend.Current.Count == 21 && trend.LatestSupportedRun?.Run.ActivityId == runs.Last().Id
+            && trend.Points.Last().Runs.Single().ManuallyExcluded,
+            "Excluded scores remain selectable but do not contribute to the trend");
+        await restarted.SetExcludedAsync(later.Id, false, default);
+        Require((await restarted.RefreshAsync(db, terrain)).Scores.SequenceEqual(added.Scores),
+            "Restoring a score reverses the exclusion");
+        await restarted.SetExcludedAsync(runs[0].Id, true, default);
+        Require((await restarted.RefreshAsync(db, terrain)).Status == RunningEfficiencyStatus.ReferenceStale,
+            "Excluding a reference member flags the frozen calibration");
+        await restarted.SetExcludedAsync(runs[0].Id, false, default);
+        Require((await restarted.RefreshAsync(db, terrain)).Status == RunningEfficiencyStatus.Ready,
+            "Restoring a reference member restores the calibration status");
+
         var laterSample = later.Records.First(r => r.RecordNumber == 80);
         laterSample.HeartRateBpm += 15;
         await db.SaveChangesAsync();

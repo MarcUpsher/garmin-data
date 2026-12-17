@@ -28,17 +28,36 @@ public sealed record RunningEfficiencySnapshot(
 /// <summary>Stores derived results and the explicit calibration in separate atomic sidecar files.</summary>
 public sealed class RunningEfficiencyCache(string directory)
 {
-    private const int CacheFormatVersion = 1;
+    private const int CacheFormatVersion = 2;
     private readonly SemaphoreSlim writer = new(1, 1);
     private readonly string directory = Path.GetFullPath(directory);
     private string CachePath => Path.Combine(directory, "cache.json");
+    private string ExclusionPath => Path.Combine(directory, "exclusions.json");
     private string ReferencePath => Path.Combine(directory, "reference.json");
+
+    public async Task SetExcludedAsync(long activityId, bool excluded, CancellationToken cancellationToken)
+    {
+        await writer.WaitAsync(cancellationToken);
+        try
+        {
+            var ids = await ReadFileAsync<HashSet<long>>(ExclusionPath, cancellationToken) ?? [];
+            if (excluded ? ids.Add(activityId) : ids.Remove(activityId))
+                await WriteAsync(ExclusionPath, ids, cancellationToken);
+        }
+        finally
+        {
+            writer.Release();
+        }
+    }
 
     public async Task<RunningEfficiencySnapshot> ReadAsync(CancellationToken cancellationToken = default)
     {
         var reference = await ReadReferenceAsync(cancellationToken);
         var cached = await ReadCacheAsync(cancellationToken);
         if (cached is null || cached.ReferenceState != reference)
+            return new(RunningEfficiencyStatus.NotBuilt, null, null, reference?.Reference, [], []);
+        var manual = await ReadFileAsync<HashSet<long>>(ExclusionPath, cancellationToken) ?? [];
+        if (cached.Snapshot.Scores.Any(s => s.ManuallyExcluded != manual.Contains(s.Run.ActivityId)))
             return new(RunningEfficiencyStatus.NotBuilt, null, null, reference?.Reference, [], []);
         return cached.Snapshot;
     }
@@ -87,16 +106,18 @@ public sealed class RunningEfficiencyCache(string directory)
                         cancellationToken));
             }
 
+            var manual = await ReadFileAsync<HashSet<long>>(ExclusionPath, cancellationToken) ?? [];
+            var referenceEntries = refreshed.Where(e => !manual.Contains(e.ActivityId)).ToArray();
             var adjusted = refreshed.Select(entry => entry.Run).OfType<AdjustedRunningEfficiency>().ToArray();
             var exclusions = refreshed.Select(entry => entry.Exclusion).OfType<RunningEfficiencyExclusion>().ToList();
             var attemptedRebuildFailed = false;
             if (requested is { } dates)
             {
-                var fitted = RunningEfficiencyCalculator.FitReference(adjusted, dates.Start, dates.End);
+                var fitted = RunningEfficiencyCalculator.FitReference(adjusted.Where(r => !manual.Contains(r.ActivityId)), dates.Start, dates.End);
                 attemptedRebuildFailed = fitted.Reference is null;
                 if (fitted.Reference is not null || reference?.Reference is null)
                 {
-                    reference = new(dates.Start, dates.End, ReferenceFingerprint(refreshed, dates.Start, dates.End),
+                    reference = new(dates.Start, dates.End, ReferenceFingerprint(referenceEntries, dates.Start, dates.End),
                         fitted.Reference);
                     await WriteAsync(ReferencePath, reference, cancellationToken);
                 }
@@ -109,10 +130,14 @@ public sealed class RunningEfficiencyCache(string directory)
                 status = RunningEfficiencyStatus.InsufficientReference;
                 if (reference.Reference is { } model)
                 {
-                    var current = ReferenceFingerprint(refreshed, reference.Start, reference.End);
+                    var current = ReferenceFingerprint(referenceEntries, reference.Start, reference.End);
                     status = current == reference.InputFingerprint && model.ModelVersion == RunningEfficiencyCalculator.ModelVersion
                         ? RunningEfficiencyStatus.Ready : RunningEfficiencyStatus.ReferenceStale;
-                    scores = adjusted.Select(run => RunningEfficiencyCalculator.Score(run, model)).ToArray();
+                    scores = adjusted.Select(run => RunningEfficiencyCalculator.Score(run, model)
+                        with { ManuallyExcluded = manual.Contains(run.ActivityId) }).ToArray();
+                    exclusions.AddRange(scores.Where(s => s.ManuallyExcluded && s.Score.HasValue)
+                        .Select(s => new RunningEfficiencyExclusion(s.Run.ActivityId, s.Run.Date,
+                            s.Run.FullDistanceMeters, RunningEfficiencyReason.ManuallyExcluded)));
                     exclusions.AddRange(scores.Where(score => score.Reason != RunningEfficiencyReason.None)
                         .Select(score => new RunningEfficiencyExclusion(score.Run.ActivityId, score.Run.Date,
                             score.Run.FullDistanceMeters, score.Reason)));
@@ -121,6 +146,7 @@ public sealed class RunningEfficiencyCache(string directory)
 
             if (requested is null && cached is not null && cached.ReferenceState == reference && cached.Snapshot.Status == status
                 && cached.Snapshot.TerrainVersion == terrain.DataVersion
+                && cached.Snapshot.Scores.SequenceEqual(scores)
                 && entries.Select(e => e.InputFingerprint).SequenceEqual(refreshed.Select(e => e.InputFingerprint)))
                 return cached.Snapshot;
 
@@ -160,7 +186,10 @@ public sealed class RunningEfficiencyCache(string directory)
 
         var adjusted = RunningEfficiencyCalculator.Adjust(run, full.Factor, trimmed.Factor);
         return adjusted.Run is { } ready
-            ? new(activity.Id, fingerprint, ready, null)
+            ? new(activity.Id, fingerprint, ready with
+            {
+                QualityWarning = RunningEfficiencyQuality.HeartRateWarning(run, activity.StartedAtUtc!.Value, records)
+            }, null)
             : Exclude(adjusted.Reason);
     }
 

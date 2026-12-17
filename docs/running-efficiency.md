@@ -25,4 +25,10 @@ Check status before plotting. `Building` means retry shortly. `TerrainUnavailabl
 
 The worker owns a directory beside the database named after the database file with `.efficiency` appended. Treat its contents as personal data. Back up `reference.json` together with the database. The derived `cache.json` can be recreated. An initial fit with too few runs is retried on input changes or restart when dates are configured.
 
-To deliberately change a fitted reference, stop the service, archive the entire sidecar directory, set the new dates and start the service. Check status and reference dates before comparing scores. To roll back, stop the service and restore the archived directory and original dates. Do not compare scores across different calibrations.
+To deliberately change a fitted reference, stop the service, archive the reference and cache files while keeping exclusions.json in place, set the new dates and start the service. Check status and reference dates before comparing scores. To roll back, stop the service and restore the archived directory and original dates. Do not compare scores across different calibrations.
+
+## Review and exclusion
+
+A quality warning is a prompt to check the recording. It does not change the score. A runner can exclude a supported run for any reason and restore it later. Excluded scores stay selectable but do not contribute to rolling windows, latest supported run, or new reference fits. A previously fitted reference stays fixed and is marked stale if a member is excluded.
+
+Send `PUT /api/trends/running-efficiency/{activityId}/exclusion` with JSON `{"excluded":true}` to exclude or `{"excluded":false}` to restore. After HTTP 204 reload the trend and retry while it is building. Exclusions live in `exclusions.json` beside the reference. Back it up with the database and retain it when recalibrating. Activity records, visibility, distance totals and other trends are unchanged.

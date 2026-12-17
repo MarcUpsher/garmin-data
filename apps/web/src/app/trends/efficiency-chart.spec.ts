@@ -93,4 +93,25 @@ describe('EfficiencyChart', () => {
     const { element } = render([point('2026-06-01', [], 100)]);
     expect(element.querySelector('figure')).toBeNull();
   });
+
+  it('marks flags as counted and keeps excluded scores selectable without bridging median gaps', () => {
+    const dates = ['2026-06-01', '2026-06-08', '2026-06-22', '2026-07-06', '2026-07-13'];
+    const rows = dates.map((date, i) => run(i + 1, date));
+    rows[0].qualityWarning = 'Large score difference from this route’s recent runs.';
+    rows[2].manuallyExcluded = true;
+    const { fixture, element } = render(rows.map(row => point(row.date, [row], 103)));
+    const selection: RunningEfficiencyRun[] = [];
+    fixture.componentInstance.selectRun.subscribe(value => selection.push(value));
+
+    expect(element.querySelector('.chart-legend')?.textContent).toContain('Flagged · counts in trend');
+    expect(element.querySelector('.run-point.flagged')?.getAttribute('aria-label')).toContain('included in trend');
+    expect(element.querySelector('.legend-excluded')).not.toBeNull();
+    const excluded = element.querySelector<HTMLButtonElement>('.run-point.excluded')!;
+    expect(excluded.getAttribute('aria-label')).toContain('excluded from trend');
+    excluded.click();
+    expect(selection).toEqual([rows[2]]);
+    const path = element.querySelector('.median-line')?.getAttribute('d') ?? '';
+    expect(path.match(/M/g)).toHaveLength(2);
+    expect(path.match(/L/g)).toHaveLength(2);
+  });
 });

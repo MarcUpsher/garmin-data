@@ -13,6 +13,27 @@ internal sealed class RunningEfficiencyWorker(
     internal sealed record State(string Status, RunningEfficiencySnapshot? Snapshot = null);
     private volatile State state = new("Building");
     public State Current => state;
+    private readonly RunningEfficiencyCache cache = new(databasePath + ".efficiency");
+    private readonly SemaphoreSlim updates = new(1, 1);
+    private readonly SemaphoreSlim refresh = new(1, 1);
+
+    public async Task<IResult> SetExcludedAsync(long activityId, bool excluded, CancellationToken ct)
+    {
+        await updates.WaitAsync(ct);
+        try
+        {
+            var current = state;
+            if (current.Snapshot is null) return Results.Conflict();
+            var score = current.Snapshot.Scores.FirstOrDefault(s => s.Run.ActivityId == activityId && s.Score.HasValue);
+            if (score is null) return Results.NotFound();
+            if (score.ManuallyExcluded == excluded) return Results.NoContent();
+            await cache.SetExcludedAsync(activityId, excluded, ct);
+            state = new("Building");
+            refresh.Release();
+            return Results.NoContent();
+        }
+        finally { updates.Release(); }
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -23,7 +44,6 @@ internal sealed class RunningEfficiencyWorker(
             return;
         }
 
-        var cache = new RunningEfficiencyCache(databasePath + ".efficiency");
         using var monitor = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = databasePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false
@@ -34,15 +54,16 @@ internal sealed class RunningEfficiencyWorker(
         var manifest = Path.Combine(directory, "manifest.json");
         (long, DateTime) Stamp() => ((long)version.ExecuteScalar()!, File.GetLastWriteTimeUtc(manifest));
 
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
-        do
+        while (!stoppingToken.IsCancellationRequested)
         {
+            await refresh.WaitAsync(TimeSpan.FromSeconds(5), stoppingToken);
+            await updates.WaitAsync(stoppingToken);
             try
             {
                 if (monitor.State != System.Data.ConnectionState.Open)
                     await monitor.OpenAsync(stoppingToken);
                 var before = Stamp();
-                if (published == before) continue;
+                if (published == before && state.Status != "Building") continue;
                 published = null;
                 if (!File.Exists(manifest))
                 {
@@ -71,7 +92,11 @@ internal sealed class RunningEfficiencyWorker(
                     logger.LogWarning(error, "Could not prepare running efficiency. Retrying in the background.");
                 state = new("Unavailable");
             }
-        } while (await timer.WaitForNextTickAsync(stoppingToken));
+            finally
+            {
+                updates.Release();
+            }
+        }
     }
 
     private bool TryDate(string key, out DateOnly date) =>

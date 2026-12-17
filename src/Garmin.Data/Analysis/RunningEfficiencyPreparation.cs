@@ -20,7 +20,8 @@ public enum RunningEfficiencyReason
     InsufficientRestingHeartRate,
     TerrainUnavailable,
     InsufficientReference,
-    EffortOutsideReference
+    EffortOutsideReference,
+    ManuallyExcluded
 }
 
 public readonly record struct RunningEfficiencyTrackPoint(
@@ -38,7 +39,7 @@ public sealed record RunningEfficiencyPreparationResult(
 
 public static class RunningEfficiencyPreparation
 {
-    private const double WarmupSeconds = 300;
+    internal const double WarmupSeconds = 300;
     private static readonly string[] IncompatibleTitles = ["interval", "fartlek", "treadmill", "hill rep"];
 
     /// <summary>Use imported daily summaries and their existing precedence for each measurement.</summary>
@@ -135,7 +136,7 @@ public static class RunningEfficiencyPreparation
             });
         }
 
-        var (meanHeartRate, coverage) = CoveredHeartRate(heart, end);
+        var (meanHeartRate, coverage) = CoveredHeartRate(heart, WarmupSeconds, end);
         if (coverage < 0.95)
             return new(RunningEfficiencyReason.InsufficientHeartRateCoverage);
 
@@ -172,12 +173,13 @@ public static class RunningEfficiencyPreparation
         return RunningEfficiencyReason.None;
     }
 
-    private static (double Mean, double Coverage) CoveredHeartRate(List<(double Time, int Bpm)> heart, double end)
+    internal static (double Mean, double Coverage) CoveredHeartRate(
+        IReadOnlyList<(double Time, int Bpm)> heart, double start, double end)
     {
         var next = 0;
         var covered = 0;
         var sum = 0d;
-        for (var midpoint = WarmupSeconds + 0.5; midpoint < end; midpoint++)
+        for (var midpoint = start + 0.5; midpoint < end; midpoint++)
         {
             while (next < heart.Count && heart[next].Time < midpoint)
                 next++;
@@ -199,7 +201,7 @@ public static class RunningEfficiencyPreparation
             sum += Interpolate(before.Bpm, after.Bpm, (midpoint - before.Time) / gap);
             covered++;
         }
-        var total = (int)Math.Ceiling(end - WarmupSeconds - 0.5);
+        var total = (int)Math.Ceiling(end - start - 0.5);
         return (covered == 0 ? 0 : sum / covered, (double)covered / total);
     }
 

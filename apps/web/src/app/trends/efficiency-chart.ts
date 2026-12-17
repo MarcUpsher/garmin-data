@@ -50,8 +50,9 @@ export class EfficiencyChart {
     const start = Number.isFinite(requestedStart) ? Math.min(first, requestedStart) : first;
     const end = Number.isFinite(requestedEnd) ? Math.max(last, requestedEnd) : last;
     const atX = (date: number) => end > start ? 100 * (date - start) / (end - start) : 50;
+    const contributingDays = days.filter(day => day.runs.some(({ run }) => !run.manuallyExcluded));
     const scores = runs.map(run => run.score);
-    for (const { point } of days) {
+    for (const { point } of contributingDays) {
       if (point.trailing.count >= 3 && validScore(point.trailing.median)) scores.push(point.trailing.median);
     }
     const scale = scoreScale(scores);
@@ -63,7 +64,7 @@ export class EfficiencyChart {
     const segments: Position[][] = [];
     let segment: Position[] = [];
     let previousDate: number | null = null;
-    for (const { point, date } of days) {
+    for (const { point, date } of contributingDays) {
       const median = point.trailing.median;
       if (point.breakBefore || (previousDate !== null && date - previousDate >= 28 * dayMilliseconds)
           || point.trailing.count < 3 || !validScore(median)) {
@@ -93,6 +94,8 @@ export class EfficiencyChart {
       valueTicks,
       dateTicks,
       referenceY,
+      hasFlags: runs.some(({ run }) => run.qualityWarning && !run.manuallyExcluded),
+      hasExclusions: runs.some(({ run }) => run.manuallyExcluded),
       crossesYears: new Date(start).getUTCFullYear() !== new Date(end).getUTCFullYear(),
       medianPath: segments.filter(line => line.length > 1)
         .flatMap(line => line.map((p, index) => `${index ? 'L' : 'M'}${p.x} ${p.y}`)).join(' '),

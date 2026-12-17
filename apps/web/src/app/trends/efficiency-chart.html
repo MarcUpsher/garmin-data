@@ -2,6 +2,12 @@
   <figure class="efficiency-chart" aria-label="Running efficiency over time">
     <figcaption class="chart-legend">
       <span><i class="legend-dot" aria-hidden="true"></i>Run score</span>
+      @if (view.hasFlags) {
+        <span><i class="legend-flag" aria-hidden="true"></i>Flagged · counts in trend</span>
+      }
+      @if (view.hasExclusions) {
+        <span><i class="legend-excluded" aria-hidden="true"></i>Excluded from trend</span>
+      }
       <span><i class="legend-line" aria-hidden="true"></i>28-day median</span>
       <span><i class="legend-reference" aria-hidden="true"></i>100 reference</span>
     </figcaption>
@@ -36,8 +42,11 @@
         <span aria-hidden="true" class="median-dot" [style.left.%]="median.x" [style.top.%]="median.y"></span>
       }
       @for (marker of view.markers; track marker.run.activityId) {
-        @let label = (marker.date | date:'MMM d, yyyy':'UTC') + ', ' + (marker.run.fullDistanceMeters / 1000 | number:'1.1-2') + ' km, score ' + (marker.score | number:'1.1-1');
+        @let status = marker.run.manuallyExcluded ? ', excluded from trend' : (marker.run.qualityWarning ? ', quality flag, included in trend' : '');
+        @let label = (marker.date | date:'MMM d, yyyy':'UTC') + ', ' + (marker.run.fullDistanceMeters / 1000 | number:'1.1-2') + ' km, score ' + (marker.score | number:'1.1-1') + status;
         <button type="button" class="run-point" [class.selected]="selectedId() === marker.run.activityId"
+          [class.flagged]="!!marker.run.qualityWarning && !marker.run.manuallyExcluded"
+          [class.excluded]="marker.run.manuallyExcluded"
           [attr.aria-current]="selectedId() === marker.run.activityId ? 'true' : null"
           [attr.aria-label]="'View details for ' + label" [title]="label"
           [style.left]="'calc(' + marker.x + '% + ' + marker.offset + 'px)'" [style.top.%]="marker.y"

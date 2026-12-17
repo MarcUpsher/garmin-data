@@ -155,6 +155,8 @@ export interface RunningEfficiencyRun {
   fullPaceSecondsPerKm: number;
   adjustedPaceSecondsPerKm: number;
   expectedPaceSecondsPerKm: number;
+  qualityWarning?: string | null;
+  manuallyExcluded?: boolean;
 }
 
 export interface RunningEfficiencyPoint {

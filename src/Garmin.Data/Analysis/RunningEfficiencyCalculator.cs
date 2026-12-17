@@ -5,7 +5,7 @@ namespace Garmin.Data.Analysis;
 public sealed record AdjustedRunningEfficiency(
     long ActivityId, DateOnly Date, double FullDistanceMeters, double TimerSeconds,
     double TrimmedDistanceMeters, double TrimmedSeconds, double ObservedHeartRateBpm,
-    double RestingHeartRateBpm, double FullTerrainFactor, double TrimmedTerrainFactor)
+    double RestingHeartRateBpm, double FullTerrainFactor, double TrimmedTerrainFactor, string? QualityWarning = null)
 {
     public double HeartRateAboveRest => ObservedHeartRateBpm - RestingHeartRateBpm;
     public double AdjustedSpeed => TrimmedDistanceMeters / TrimmedSeconds * TrimmedTerrainFactor;
@@ -25,7 +25,7 @@ public sealed record RunningEfficiencyReferenceResult(
 
 public sealed record RunningEfficiencyScore(
     AdjustedRunningEfficiency Run, RunningEfficiencyReason Reason,
-    double? Score, double? ExpectedSpeed, double? SimpleScore, bool IsRetrospective);
+    double? Score, double? ExpectedSpeed, double? SimpleScore, bool IsRetrospective, bool ManuallyExcluded = false);
 
 public static class RunningEfficiencyCalculator
 {

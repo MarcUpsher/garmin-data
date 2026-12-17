@@ -42,6 +42,9 @@ export class ActivityService {
   runningEfficiency(period: '6m' | '1y' | 'all', distance: RunningEfficiencyDistance): Observable<RunningEfficiencyResponse> {
     return this.http.get<RunningEfficiencyResponse>('/api/trends/running-efficiency', { params: { period, distance } });
   }
+  setRunningEfficiencyExclusion(activityId: number, excluded: boolean): Observable<void> {
+    return this.http.put<void>(`/api/trends/running-efficiency/${activityId}/exclusion`, { excluded });
+  }
 
   getVo2Trend(period: '6m' | '1y' | 'all'): Observable<Vo2TrendResponse> {
     return this.http.get<Vo2TrendResponse>('/api/trends/vo2-max', { params: new HttpParams().set('period', period) });

@@ -23,17 +23,18 @@ public static class RunningEfficiencyTrend
         DateOnly end, RunningEfficiencyDistanceBand distance = RunningEfficiencyDistanceBand.All)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(end, start);
-        var eligible = scores.Where(score => score.Score.HasValue && score.Run.Date <= end
+        var visible = scores.Where(score => score.Score.HasValue && score.Run.Date <= end
                 && Includes(distance, score.Run.FullDistanceMeters))
             .OrderBy(score => score.Run.Date).ThenBy(score => score.Run.ActivityId).ToArray();
 
+        var eligible = visible.Where(score => !score.ManuallyExcluded).ToArray();
         var points = new List<RunningEfficiencyTrendPoint>();
         DateOnly? previousPointDate = null;
-        foreach (var group in eligible.Where(score => score.Run.Date >= start).GroupBy(score => score.Run.Date))
+        foreach (var group in visible.Where(score => score.Run.Date >= start).GroupBy(score => score.Run.Date))
         {
             var breakBefore = previousPointDate is null || group.Key.DayNumber - previousPointDate.Value.DayNumber >= 28;
             points.Add(new(group.Key, group.ToArray(), Window(eligible, group.Key, 0), breakBefore));
-            previousPointDate = group.Key;
+            if (group.Any(score => !score.ManuallyExcluded)) previousPointDate = group.Key;
         }
 
         var current = Window(eligible, end, 0);

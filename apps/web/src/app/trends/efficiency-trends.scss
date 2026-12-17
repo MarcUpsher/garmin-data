@@ -140,7 +140,33 @@ summary:focus-visible,
 
 .selected-heading h3 { margin: 0; font-size: 1.02rem; font-weight: 600; }
 .selected-heading p { margin: 4px 0 0; color: var(--mat-sys-on-surface-variant); font-size: .82rem; }
-.retrospective { display: inline-block; margin-inline-start: 6px; }
+.retrospective, .excluded-label { display: inline-block; margin-inline-start: 6px; }
+.excluded-label { font-weight: 650; }
+
+.run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quality-notice, .action-error {
+  margin: 12px 0 0;
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+.quality-notice {
+  padding: 8px 12px;
+  border-inline-start: 2px solid light-dark(#956000, #f1bd62);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.quality-notice strong {
+  display: block;
+  color: var(--mat-sys-on-surface);
+}
+
+.action-error { color: var(--mat-sys-error); }
 
 .action {
   min-height: 40px;
@@ -164,6 +190,10 @@ summary:focus-visible,
 
 .action:hover,
 .text-action:hover { color: var(--mat-sys-on-surface); }
+.exclusion-action[aria-disabled='true'] {
+  color: var(--mat-sys-on-surface-variant);
+  cursor: progress;
+}
 
 .run-fields {
   display: grid;

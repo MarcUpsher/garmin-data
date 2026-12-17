@@ -4,6 +4,14 @@ namespace Garmin.Api.Endpoints;
 
 internal static class RunningEfficiencyEndpoint
 {
+    internal sealed record ExclusionRequest(bool? Excluded);
+
+    public static Task<IResult> SetExclusion(long activityId, ExclusionRequest request,
+        RunningEfficiencyWorker worker, CancellationToken ct) =>
+        request.Excluded is bool excluded
+            ? worker.SetExcludedAsync(activityId, excluded, ct)
+            : Task.FromResult(Results.BadRequest("excluded must be true or false."));
+
     public static IResult Get(string? period, string? distance, RunningEfficiencyWorker worker, HttpResponse response)
     {
         response.Headers.CacheControl = "no-store";
@@ -55,7 +63,7 @@ internal static class RunningEfficiencyEndpoint
         var run = value.Run;
         return new
         {
-            run.ActivityId, run.Date, value.Score, value.IsRetrospective, run.FullDistanceMeters,
+            run.ActivityId, run.Date, value.Score, value.ManuallyExcluded, run.QualityWarning, value.IsRetrospective, run.FullDistanceMeters,
             run.RouteDifficulty, run.ObservedHeartRateBpm, run.RestingHeartRateBpm,
             FullPaceSecondsPerKm = 1000 * run.TimerSeconds / run.FullDistanceMeters,
             AdjustedPaceSecondsPerKm = 1000 / run.AdjustedSpeed,

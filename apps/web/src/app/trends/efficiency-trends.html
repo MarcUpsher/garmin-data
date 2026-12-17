@@ -60,6 +60,9 @@
       @if (result.status === 'ReferenceStale') {
         <p class="notice" role="status">Reference inputs have changed. Scores still use the existing reference until it is rebuilt.</p>
       }
+      @if (loading()) {
+        <p class="notice" role="status">Updating running efficiency…</p>
+      }
 
       <div class="summary" role="group" aria-label="Efficiency summary">
         <div class="summary-item">
@@ -112,16 +115,34 @@
         </div>
 
         @if (selected(); as run) {
-          <section #runDetail class="selected-run" id="efficiency-run-detail" aria-labelledby="efficiency-run-title">
+          <section #runDetail class="selected-run" id="efficiency-run-detail" aria-labelledby="efficiency-run-title"
+            [attr.aria-describedby]="run.qualityWarning ? 'efficiency-quality-warning' : null">
             <div class="selected-heading">
               <div>
                 <h3 id="efficiency-run-title" aria-live="polite">Run on {{ run.date | date:'d MMM yyyy' }}</h3>
-                <p>Score <strong>{{ run.score | number:'1.1-1' }}</strong>
+                <p aria-live="polite">Score <strong>{{ run.score | number:'1.1-1' }}</strong>
+                  @if (run.manuallyExcluded) { <span class="excluded-label">Excluded from trend</span> }
                   @if (run.isRetrospective) { <span class="retrospective">Calculated using a later reference</span> }
                 </p>
               </div>
-              <button class="action" type="button" (click)="openActivityId.set(run.activityId)">Open activity</button>
+              <div class="run-actions">
+                <button class="action" type="button" (click)="openActivityId.set(run.activityId)">Open activity</button>
+                <button class="action exclusion-action" type="button"
+                  [attr.aria-disabled]="savingExclusion() || loading()"
+                  (click)="toggleExclusion(run)">
+                  {{ run.manuallyExcluded ? 'Restore to trend' : 'Exclude from trend' }}
+                </button>
+              </div>
             </div>
+            @if (run.qualityWarning; as warning) {
+              <p class="quality-notice" id="efficiency-quality-warning">
+                <strong>Quality flag</strong>
+                <span>{{ warning }} Flagged runs still count unless you exclude them.</span>
+              </p>
+            }
+            @if (exclusionErrorId() === run.activityId) {
+              <p class="action-error" role="alert">Could not update this run’s exclusion. Try again.</p>
+            }
             <dl class="run-fields">
               <div><dt>Full distance</dt><dd>{{ run.fullDistanceMeters / 1000 | number:'1.2-2' }} km</dd></div>
               <div><dt>Full-run timer pace</dt><dd>{{ pace(run.fullPaceSecondsPerKm) }}</dd></div>
@@ -141,7 +162,7 @@
         <details class="expandable">
           <summary>Run table <span>{{ rows().length }}</span></summary>
           <div class="table-scroll" role="region" aria-label="Scrollable run table" tabindex="0">
-            <table aria-label="Supported runs">
+            <table aria-label="Scored runs">
               <thead><tr><th scope="col">Activity date</th><th scope="col">Score</th>
                 <th scope="col">28-day median</th><th scope="col">Full distance</th><th scope="col">Full-run pace</th></tr></thead>
               <tbody>
@@ -152,7 +173,13 @@
                       [attr.aria-pressed]="selectedId() === run.activityId"
                       [attr.aria-label]="'Select run on ' + (run.date | date:'d MMM yyyy') + ', score ' + (run.score | number:'1.1-1')"
                       (click)="selectRun(run.activityId)">{{ run.date | date:'d MMM yyyy' }}</button></th>
-                    <td>{{ run.score | number:'1.1-1' }}</td>
+                    <td>{{ run.score | number:'1.1-1' }}
+                      @if (run.manuallyExcluded) {
+                        <small>Excluded</small>
+                      } @else if (run.qualityWarning) {
+                        <small>Flagged</small>
+                      }
+                    </td>
                     <td>{{ row.trailing.median === null ? '—' : (row.trailing.median | number:'1.1-1') }}
                       <small>{{ row.trailing.count }} {{ row.trailing.count === 1 ? 'run' : 'runs' }}</small></td>
                     <td>{{ run.fullDistanceMeters / 1000 | number:'1.1-1' }} km</td>
@@ -168,7 +195,7 @@
 
     @if (excludedCount() > 0) {
       <details class="expandable">
-        <summary>Runs without scores <span>{{ excludedCount() }}</span></summary>
+        <summary>Runs excluded from trend <span>{{ excludedCount() }}</span></summary>
         <dl class="exclusions">
           @for (row of exclusions(); track row.reason) {
             <div><dt>{{ row.label }}</dt><dd>{{ row.count }}</dd></div>

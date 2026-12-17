@@ -1,4 +1,5 @@
 :host {
+  --efficiency-warning: light-dark(#956000, #f1bd62);
   display: block;
   min-inline-size: 0;
 }
@@ -146,6 +147,44 @@
   }
 }
 
+.legend-flag, .run-point.flagged span {
+  box-sizing: border-box;
+  inline-size: .7rem;
+  block-size: .7rem;
+  border: 2px solid var(--efficiency-warning);
+  border-radius: 50%;
+  background: var(--mat-sys-surface-container);
+}
+
+.run-point.flagged:is(:hover, :focus-visible, .selected) span {
+  background: var(--mat-sys-surface-container);
+}
+
+.legend-excluded, .run-point.excluded span {
+  position: relative;
+  inline-size: .7rem;
+  block-size: .7rem;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+
+  &::before, &::after {
+    position: absolute;
+    inset: 0 auto 0 calc(50% - 1px);
+    inline-size: 2px;
+    background: currentColor;
+    content: '';
+    transform: rotate(45deg);
+  }
+
+  &::after { transform: rotate(-45deg); }
+}
+
+.run-point.excluded:is(:hover, :focus-visible, .selected) span {
+  background: transparent;
+  color: var(--mat-sys-primary);
+}
+
 @media (max-width: 540px) {
   .date-label.secondary-tick {
     display: none;
@@ -176,5 +215,16 @@
 
   .run-point:focus-visible, .run-point.selected {
     outline: 2px solid Highlight;
+  }
+
+  .legend-flag, .run-point.flagged span {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .legend-excluded, .run-point.excluded span {
+    background: transparent;
+    color: CanvasText;
+    forced-color-adjust: none;
   }
 }

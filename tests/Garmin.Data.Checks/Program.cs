@@ -14,6 +14,7 @@ try
     MovementChecks.Run();
     RunningTerrainChecks.Run();
     RunningEfficiencyChecks.Run();
+    RunningEfficiencyQualityChecks.Run();
     await RunningEfficiencyCacheChecks.Run(temp);
     await ActivityStepsChecks.Run(temp);
     var options = new DbContextOptionsBuilder<GarminDbContext>()

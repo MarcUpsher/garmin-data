@@ -144,6 +144,85 @@ describe('EfficiencyTrends', () => {
     http.verify();
   });
 
+  it('excludes and restores a flagged run while keeping the selection through a background rebuild', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(EfficiencyTrends);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const page = fixture.nativeElement as HTMLElement;
+    const qualityWarning = 'Pace and heart rate differ substantially from similar runs.';
+    const flagged = { ...older, qualityWarning };
+    const ready = {
+      ...response,
+      points: [{ ...response.points[0], runs: [flagged] }, response.points[1]],
+    };
+    const refresh = () => http.expectOne(`${endpoint}?period=6m&distance=all`);
+    const action = () => page.querySelector<HTMLButtonElement>('.exclusion-action')!;
+    refresh().flush(ready);
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>('.run-point.flagged')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.selected-run')?.getAttribute('aria-describedby')).toBe('efficiency-quality-warning');
+    expect(page.querySelector('#efficiency-quality-warning')?.textContent).toContain(qualityWarning);
+    expect(page.querySelector('#efficiency-quality-warning')?.textContent).toContain('Flagged runs still count');
+
+    action().click();
+    action().click();
+    const exclude = http.expectOne({ method: 'PUT', url: `${endpoint}/18/exclusion` });
+    expect(exclude.request.body).toEqual({ excluded: true });
+    exclude.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    refresh().flush({ ...ready, status: 'Building', points: [] });
+    fixture.detectChanges();
+    expect(page.querySelector('.selected-run h3')?.textContent).toContain('26 May 2030');
+    expect(action().getAttribute('aria-disabled')).toBe('true');
+    expect(page.textContent).toContain('Updating running efficiency');
+    vi.advanceTimersByTime(1500);
+    refresh().flush({
+      ...ready,
+      current: { ...current, count: 4 },
+      points: [{ ...ready.points[0], runs: [{ ...flagged, manuallyExcluded: true }] }, ready.points[1]],
+      exclusionCounts: { ...ready.exclusionCounts, ManuallyExcluded: 1 },
+    });
+    fixture.detectChanges();
+
+    expect(page.querySelector('.selected-run h3')?.textContent).toContain('26 May 2030');
+    expect(page.querySelector('.selected-run .excluded-label')?.textContent).toContain('Excluded from trend');
+    expect(page.querySelector('.run-point.excluded.selected')).not.toBeNull();
+    expect(page.querySelector('.exclusions')?.textContent).toContain('Manually excluded from the efficiency trend');
+    expect(action().textContent).toContain('Restore to trend');
+    action().click();
+    const restore = http.expectOne({ method: 'PUT', url: `${endpoint}/18/exclusion` });
+    expect(restore.request.body).toEqual({ excluded: false });
+    restore.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    refresh().flush(ready);
+    fixture.detectChanges();
+
+    expect(page.querySelector('.selected-run h3')?.textContent).toContain('26 May 2030');
+    expect(page.querySelector('.run-point.flagged.selected')).not.toBeNull();
+    expect(action().textContent).toContain('Exclude from trend');
+    http.verify();
+  });
+
+  it('reports an exclusion update failure without changing the run or reloading', () => {
+    const fixture = TestBed.createComponent(EfficiencyTrends);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${endpoint}?period=6m&distance=all`).flush(response);
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('.exclusion-action')!.click();
+    http.expectOne({ method: 'PUT', url: `${endpoint}/29/exclusion` })
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(page.querySelector('.selected-run [role=alert]')?.textContent).toContain('Could not update');
+    expect(page.querySelector('.excluded-label')).toBeNull();
+    expect(page.querySelector('.exclusion-action')?.getAttribute('aria-disabled')).toBe('false');
+    http.verify();
+  });
+
   it('reloads after watch sync and checks again after the background refresh interval', () => {
     vi.useFakeTimers();
     const fixture = TestBed.createComponent(EfficiencyTrends);
