@@ -1,3 +1,4 @@
+import { HistoricalPerformance } from './historical-performance';
 import { EfficiencyTrends } from './efficiency-trends';
 import { MovementTrends } from './movement-trends';
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -28,9 +29,11 @@ interface PerformanceChart { points: PerformanceChartPoint[]; ticks: Performance
 interface MetricChartPoint { key: string; width: number; x: number; y: number; label: string; value: number; detail: string; }
 interface MetricChart { points: MetricChartPoint[]; ticks: { y: number; label: string }[]; dateTicks: { x: number; label: string }[]; }
 
+type TrendView = 'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement' | 'efficiency' | 'historical';
+
 @Component({
   selector: 'app-running-trends',
-  imports: [EfficiencyTrends, MovementTrends, ActivityDetail, DatePipe, DecimalPipe, RouterLink],
+  imports: [HistoricalPerformance, EfficiencyTrends, MovementTrends, ActivityDetail, DatePipe, DecimalPipe, RouterLink],
   styleUrl: './running-trends.scss',
   templateUrl: './running-trends.html',
 })
@@ -52,7 +55,7 @@ export class RunningTrends implements OnInit, OnDestroy {
   protected readonly activities = signal<ActivityRow[]>([]);
   protected readonly activitiesLoading = signal(false);
   protected readonly chart = computed(() => this.buildChart(this.response()));
-  protected readonly activeView = signal<'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement' | 'efficiency'>('consistency');
+  protected readonly activeView = signal<TrendView>('consistency');
   protected readonly performanceDistance = signal(5000);
   protected readonly performance = signal<RunningPerformanceResponse | null>(null);
   protected readonly performanceLoading = signal(false);
@@ -79,7 +82,7 @@ export class RunningTrends implements OnInit, OnDestroy {
   }
 
   protected load(): void {
-    if (this.activeView() === 'movement' || this.activeView() === 'efficiency') return;
+    if (this.activeView() === 'historical' || this.activeView() === 'movement' || this.activeView() === 'efficiency') return;
     if (this.activeView() === 'performance') { this.loadPerformance(); return; }
     if (this.activeView() === 'sleep') { this.loadSleep(); return; }
     if (this.activeView() === 'vo2') { this.loadVo2(); return; }
@@ -94,7 +97,7 @@ export class RunningTrends implements OnInit, OnDestroy {
     });
   }
 
-  protected selectView(view: 'consistency' | 'performance' | 'sleep' | 'vo2' | 'movement' | 'efficiency'): void {
+  protected selectView(view: TrendView): void {
     this.metricRequest?.unsubscribe();
     this.activeView.set(view);
     this.load();

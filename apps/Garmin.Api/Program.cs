@@ -16,6 +16,7 @@ builder.Services.AddDbContext<GarminDbContext>(options =>
 builder.Services.AddHttpClient<GarminConnectSteps>()
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton<GarminBluetooth>();
+builder.Services.AddSingleton(sp => ActivatorUtilities.CreateInstance<HistoricalPerformanceService>(sp, databasePath));
 builder.Services.AddSingleton(sp => ActivatorUtilities.CreateInstance<RunningEfficiencyWorker>(sp, databasePath));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<RunningEfficiencyWorker>());
 builder.Services.AddCors(options => options.AddPolicy("local-angular", policy => policy

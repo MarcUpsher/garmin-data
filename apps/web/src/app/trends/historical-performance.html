@@ -1,0 +1,128 @@
+<section aria-labelledby="history-title">
+  <h2 id="history-title">Historical performance</h2>
+  <p>Compare your running across years without needing resting heart rate. Pace and heart rate exclude the first five minutes.</p>
+  @if (error()) {
+    <div role="alert">Could not load running history. <button (click)="reload.next()">Retry</button></div>
+  } @else if (!data()) {
+    <p role="status">Preparing your running history…</p>
+  } @else if (comparison(); as view) {
+    <div class="controls">
+      <label>Reference year
+        <select [value]="view.reference?.year ?? ''" (change)="selected.set(+$any($event.target).value)">
+          @for (g of view.groups; track g.year) {
+            @if (g.year !== view.end) { <option [value]="g.year" [selected]="view.reference?.year === g.year">{{ g.year }}</option> }
+          } @if (!view.reference) { <option value="">No earlier year</option> }
+        </select>
+      </label>
+      <label>Compare
+        <select [value]="metric()" (change)="metric.set($any($event.target).value)">
+          <option value="pace">Pace at 160–170 bpm</option><option value="heart">HR at 4:50–5:05/km</option>
+          <option value="model">Modelled pace at 165 bpm</option><option value="any">Pace at any HR</option>
+        </select>
+      </label>
+      <label>Distance
+        <select [value]="distance()" (change)="distance.set($any($event.target).value)">
+          <option value="six">5.5–6.5 km</option><option value="eight">7.5–8.5 km</option><option value="all">All eligible</option>
+        </select>
+      </label>
+      <label>Terrain
+        <select [value]="adjusted() ? 'flat' : 'raw'" (change)="adjusted.set($any($event.target).value === 'flat')">
+          <option value="flat">Flat equivalent</option><option value="raw">Recorded</option>
+        </select>
+      </label>
+      <label>{{ view.end }} window
+        <select [value]="recent() ? 'recent' : 'year'" (change)="recent.set($any($event.target).value === 'recent')">
+          <option value="recent">{{ today.slice(5,7) === '01' ? 'This month' : 'This month + last' }}</option><option value="year">Year to date</option>
+        </select>
+      </label>
+    </div>
+    <div class="summary" aria-live="polite">
+      @for (g of [view.reference,view.latest]; track $index) {
+        <div>
+          <span>{{ g?.year ?? 'Reference' }} · {{ metric() === 'heart' ? 'Median HR' : 'Median pace' }}</span>
+          <strong>{{ format(g?.value ?? null) }} @if (g?.value != null) {<small>{{ metric() === 'heart' ? 'bpm' : '/km' }}</small>}</strong>
+          <span>{{ g?.runs?.length ?? 0 }} matching runs
+            @if ($last) { · {{ (recent() ? view.from : view.end + '-01-01') | date:'d MMM' }} – {{ today | date:'d MMM' }} }
+          </span>
+          @if (g && g.runs.length >= 5 && g.runs.length < 10) { <span class="limited"> · Small sample</span> }
+        </div>
+      }
+      <div>
+        <span>Difference from reference</span>
+        @if (metric() === 'any') { <strong>—</strong><span>Mixed efforts</span> }
+        @else if (view.delta != null) {
+          <strong>{{ abs(view.delta) | number:'1.1-1' }} <small>{{ metric() === 'heart' ? 'bpm' : 's/km' }}</small></strong>
+          <span>{{ abs(view.delta) < 0.05 ? 'No change' : metric() === 'heart' ? (view.delta > 0 ? 'Lower' : 'Higher') : (view.delta > 0 ? 'Faster' : 'Slower') }} in {{ view.end }}</span>
+        } @else { <strong>—</strong><span>Need five runs per period</span> }
+      </div>
+    </div>
+    @if (metric() === 'model') { <p>Estimated at 165 bpm from runs averaging 155–175 bpm. Check the direct pace comparison too.</p> }
+    @if (adjusted() && (view.latest.coverage < view.latest.eligible || (view.reference && view.reference.coverage < view.reference.eligible))) {
+      <p role="status">Some routes lack terrain coverage. Select Recorded to include them.</p>
+    }
+    <div class="panel">
+      <h3>Distance and performance by year</h3>
+      <p>Select a historical year to compare. Distance includes all visible runs. Only the performance dots use your filters.</p>
+      <div class="legend"><span>● Individual run</span><span>━ Median</span><span class="ref">■ Reference</span><span class="now">■ {{ view.end }}</span></div>
+      <div class="scroll">
+        <div class="plot" [style.min-width.px]="52 + view.groups.length * 48">
+          <div class="axis"><span>km</span>@for(tick of view.ticks; track tick) {
+            <span class="tick" [style.top.px]="130 + (tick - view.min) / (view.max - view.min) * 150">{{ format(tick) }}</span>
+          }</div>
+          @for (g of view.groups; track g.year) {
+            <button class="column" [class.now]="g.year === view.end" [class.ref]="g.year === view.reference?.year"
+              [attr.aria-pressed]="g.year === view.reference?.year" [disabled]="g.year === view.end"
+              [attr.aria-label]="g.year + ', ' + ((g.volume?.distanceMeters ?? 0) / 1000 | number:'1.0-0') + ' km, ' + g.runs.length + ' matching runs'"
+              (click)="selected.set(g.year)">
+              <span class="km">{{ (g.volume?.distanceMeters ?? 0) / 1000 | number:'1.0-0' }}</span>
+              <span class="bar" [style.height.px]="(g.volume?.distanceMeters ?? 0) / view.maximumDistance * 70"></span>
+              <span class="dots">
+                @for (run of g.runs; track run.activityId) {
+                  <i [style.top.%]="100 * (run.value - view.min) / (view.max - view.min)"
+                    [style.left.%]="15 + 70 * ($index + 0.5) / g.runs.length"
+                    [title]="run.date + ' · ' + format(run.value)"></i>
+                }
+                @if (g.value !== null) { <b [style.top.%]="100 * (g.value - view.min) / (view.max - view.min)"></b> }
+              </span>
+              <span class="year">{{ g.year }}</span>
+            </button>
+          }
+        </div>
+      </div>
+      <p>{{ metric() === 'heart' ? 'Heart rate in bpm' : 'Pace in minutes per kilometre' }} · Lower values appear higher. Medians require five runs. A gap can mean missing recordings or no matching runs.</p>
+    </div>
+    @for (g of [view.reference,view.latest]; track $index) {
+      @if (g) {
+        <details>
+          <summary>{{ g.year }} {{ $last && recent() ? 'recent' : '' }} · {{ g.runs.length }} matching runs
+            @if (g.bpm !== null) { · {{ g.bpm | number:'1.1-1' }} bpm median }
+          </summary>
+          <p>{{ g.coverage }} of {{ g.eligible }} runs in this distance and time window have terrain coverage before the effort filter.</p>
+          <p>{{ g.volume?.runCount ?? 0 }} runs logged that year · {{ g.volume?.usableRunCount ?? 0 }} usable traces · {{ g.volume?.cleanRunCount ?? 0 }} passed quality and session checks.</p>
+          @if (g.runs.length) {
+            <div class="scroll">
+              <table>
+                <thead><tr><th>Date</th><th>km</th><th>Recorded /km</th><th>Flat /km</th><th>bpm</th>@if(metric() === 'model'){<th>At 165 /km</th>}</tr></thead>
+                <tbody>@for (run of g.runs; track run.activityId) {
+                  <tr><th><button (click)="detail.set(run.activityId)">{{ run.date | date:'d MMM yyyy' }}</button></th>
+                    <td>{{ run.distanceMeters / 1000 | number:'1.2-2' }}</td><td>{{ pace(run.raw) }}</td><td>{{ pace(run.flat) }}</td><td>{{ run.heartRateBpm | number:'1.1-1' }}</td>
+                    @if(metric() === 'model'){<td>{{ pace(run.pace) }}</td>}
+                  </tr>
+                }</tbody>
+              </table>
+            </div>
+          } @else { <p>Try all eligible distances, recorded pace or pace at any HR.</p> }
+        </details>
+      }
+    }
+    <details>
+      <summary>Coverage and method · {{ clean() }} of {{ allRuns() }} runs before filters</summary>
+      <p>Continuous runs of 4.75–10.5 km and 20–65 minutes need at least 95% heart-rate coverage after warm-up. We reconcile duplicate timestamps and screen out unusual HR patterns and named drills. These checks can also remove valid efforts.</p>
+      <p>Distance covers the full run. Matching uses average HR and pace after five minutes. Comparable HR does not guarantee equal effort across ages, devices and conditions. Small samples and differences in terrain resolution make close results uncertain.</p>
+      <p>Unlike Running Efficiency, this comparison uses no resting HR or fixed baseline. Its quality filters are independent of manual exclusions in Efficiency.</p>
+      <p>English terrain © Environment Agency 2022. Cape terrain derived from <a href="https://doi.org/10.5523/bris.s5hqmjcdj8yo2ibzi9b4ew3sn">FABDEM V1-2</a>, Neal, Hawker and contributors, University of Bristol, under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</p>
+      <p>FABDEM is produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.</p>
+    </details>
+  } @else { <p>No recorded running years yet.</p> }
+  @if (detail(); as id) { <app-activity-detail [activityId]="id" [drawerMode]="true" returnLabel="Trends" (closed)="detail.set(null)" /> }
+</section>

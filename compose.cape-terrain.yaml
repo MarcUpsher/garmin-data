@@ -1,0 +1,12 @@
+# Optional FABDEM data for Historical Performance only.
+services:
+  app:
+    environment:
+      GARMIN_CAPE_TERRAIN_DIRECTORY: /cape-terrain
+    volumes:
+      - type: bind
+        source: ${GARMIN_CAPE_TERRAIN_HOST_DIRECTORY:?Set GARMIN_CAPE_TERRAIN_HOST_DIRECTORY to the prepared Cape terrain directory}
+        target: /cape-terrain
+        read_only: true
+        bind:
+          create_host_path: false

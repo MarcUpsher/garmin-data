@@ -13,6 +13,7 @@ try
 {
     MovementChecks.Run();
     RunningTerrainChecks.Run();
+    await HistoricalPerformanceChecks.Run(temp);
     RunningEfficiencyChecks.Run();
     RunningEfficiencyQualityChecks.Run();
     await RunningEfficiencyCacheChecks.Run(temp);

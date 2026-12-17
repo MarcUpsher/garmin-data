@@ -99,7 +99,7 @@ public sealed class RunningTerrainEngine : IDisposable
 
     public void Dispose() => grid.Dispose();
 
-    private static bool HasSafeSpacing(List<ProjectedPoint> points, double distance)
+    private bool HasSafeSpacing(List<ProjectedPoint> points, double distance)
     {
         double gpsDistance = 0;
         double sparseDistance = 0;
@@ -107,7 +107,7 @@ public sealed class RunningTerrainEngine : IDisposable
         {
             var start = points[i - 1];
             var end = points[i];
-            var gpsGap = double.Hypot(end.East - start.East, end.North - start.North);
+            var gpsGap = grid.GpsGapMeters(start.East, start.North, end.East, end.North);
             var distanceGap = end.Distance - start.Distance;
             if (gpsGap > 250 || distanceGap > 150)
                 return false;

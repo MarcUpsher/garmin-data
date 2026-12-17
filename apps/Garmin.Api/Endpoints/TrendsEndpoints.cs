@@ -11,6 +11,13 @@ internal static class TrendsEndpoints
 {
     public static void MapTrendsEndpoints(this IEndpointRouteBuilder app, SemaphoreSlim syncLock)
     {
+        app.MapGet("/api/trends/historical-performance", (HistoricalPerformanceService service, GarminDbContext db,
+            HttpResponse response, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            return service.GetAsync(db, ct);
+        });
+
         app.MapPut("/api/trends/running-efficiency/{activityId:long}/exclusion", RunningEfficiencyEndpoint.SetExclusion);
         app.MapGet("/api/trends/running-efficiency", RunningEfficiencyEndpoint.Get);
 

@@ -35,6 +35,16 @@ internal static class RunningTerrainChecks
             var reset = Track(100.25, 300.25);
             reset[10] = reset[10] with { DistanceMeters = 5 };
             CheckMissing(slope.Analyze(reset), RunningTerrainStatus.InvalidTrack, "terrain rejects a distance reset");
+
+            using var fabdem = FabdemFixture(root, "fabdem");
+            using var fabdemMissing = FabdemFixture(root, "fabdem-missing", tileCount: 1);
+            var capeTrack = GeographicTrack();
+            CheckFactor(fabdem.Analyze(capeTrack), 1.6578372222,
+                "FABDEM samples native WGS84 point cells across a seam on a southern latitude");
+            CheckFactor(fabdem.Analyze(GeographicTrack(reverse: true)), .5976961111,
+                "FABDEM applies the signed downhill cost on the reversed track");
+            CheckMissing(fabdemMissing.Analyze(capeTrack), RunningTerrainStatus.MissingCoverage,
+                "FABDEM rejects missing geographic coverage");
         }
         finally
         {
@@ -81,6 +91,36 @@ internal static class RunningTerrainChecks
     {
         return Enumerable.Range(0, 21).Select(i =>
             new RunningEfficiencyTrackPoint(i * 5, i * 10, .10025, (start + (end - start) * i / 20) / 1000)).ToArray();
+    }
+
+    private static RunningTerrainEngine FabdemFixture(string root, string label, int tileCount = 2)
+    {
+        var path = Path.Combine(root, label);
+        Directory.CreateDirectory(path);
+        const int south = -122600;
+        var tiles = new List<object>();
+        for (var i = 0; i < tileCount; i++)
+        {
+            var west = 64800 + i * TileSize;
+            tiles.Add(new { West = west, South = south });
+            using var raster = new BinaryWriter(File.Create(Path.Combine(path, $"{west}_{south}.dtm")));
+            for (var row = 0; row < TileSize; row++)
+            for (var column = 0; column < TileSize; column++)
+                raster.Write((float)(60 + .10 * 25.6 * (west + column - 64900)));
+        }
+
+        var manifest = new { FormatVersion = 2, DataVersion = $"synthetic-{label}", TileSize, Tiles = tiles };
+        File.WriteAllText(Path.Combine(path, "manifest.json"), JsonSerializer.Serialize(manifest));
+        return RunningTerrainEngine.OpenDirectory(path);
+    }
+
+    private static RunningEfficiencyTrackPoint[] GeographicTrack(bool reverse = false)
+    {
+        return Enumerable.Range(0, 21).Select(i =>
+        {
+            var longitude = (65000 + (reverse ? 1 : -1) * (100 - i * 10) / 25.6) / 3600;
+            return new RunningEfficiencyTrackPoint(i * 5, i * 10, -34, longitude);
+        }).ToArray();
     }
 
     private static void CheckFactor(RunningTerrainResult result, double expected, string message) =>

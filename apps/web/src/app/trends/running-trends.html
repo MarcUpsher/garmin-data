@@ -16,8 +16,12 @@
       <button type="button" role="tab" [attr.aria-selected]="activeView() === 'vo2'" [class.selected]="activeView() === 'vo2'" (click)="selectView('vo2')">VO₂ Max</button>
       <button type="button" role="tab" [attr.aria-selected]="activeView() === 'movement'" [class.selected]="activeView() === 'movement'" (click)="selectView('movement')">Movement</button>
       <button type="button" role="tab" [attr.aria-selected]="activeView() === 'efficiency'" [class.selected]="activeView() === 'efficiency'" (click)="selectView('efficiency')">Efficiency</button>
+      <button type="button" role="tab" [attr.aria-selected]="activeView() === 'historical'" [class.selected]="activeView() === 'historical'" (click)="selectView('historical')">Historical performance</button>
     </div>
 
+    @if (activeView() === 'historical') {
+      <app-historical-performance />
+    }
     @if (activeView() === 'movement' || activeView() === 'efficiency') {
       <div class="trend-controls"><div class="control-group" role="group" [attr.aria-label]="activeView() === 'movement' ? 'Movement date range' : 'Efficiency date range'">
         <button type="button" [class.selected]="period() === '6m'" (click)="selectPeriod('6m')">6 months</button>
