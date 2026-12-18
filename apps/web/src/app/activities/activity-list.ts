@@ -26,6 +26,8 @@ export class ActivityList implements OnInit {
   protected readonly error = signal<string | null>(null);
   private readonly watchSync = inject(WatchSyncService);
   protected readonly usbReady = toSignal(this.watchSync.usbReady$, { initialValue: false });
+  protected readonly lastSync = this.watchSync.lastSync;
+  protected readonly backgroundBusy = this.watchSync.backgroundBusy;
   protected readonly syncPhase = this.watchSync.phase;
   protected readonly syncMessage = signal<string | null>(null);
   protected readonly selectedType = signal('running');
@@ -40,7 +42,7 @@ export class ActivityList implements OnInit {
 
   constructor() {
     this.watchSync.finished$.pipe(takeUntilDestroyed()).subscribe(result => {
-      if (result) this.syncMessage.set(this.syncSummary(result));
+      this.syncMessage.set(result ? this.syncSummary(result) : null);
       this.pageNumber.set(1);
       this.load();
     });

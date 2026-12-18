@@ -5,17 +5,23 @@ Command-line import tools run directly on the host.
 
 ## Sync a watch over USB
 
-Connect the watch, choose file-transfer mode if prompted, and wait for Linux to mount it. Then click
-**Sync watch** in the application. The API looks for `GARMIN/Activity` in common removable-media and
-GVFS mount locations, imports new FIT files, and skips unchanged files using the local device file
-index and content hashes. After importing activities and wellness, sync recovers missing activity
-step totals for the Movement trend and rebuilds running performance efforts. Toasts show progress
-through each stage. The operating system must mount the watch before the importer can read it.
+Connect the watch and choose File Transfer if prompted. Once Linux mounts storage, the running API
+detects a readable `GARMIN/Activity` folder and starts a USB import after two consecutive checks
+three seconds apart. No browser is required. The worker looks under `GARMIN_WATCH_ROOTS` or the
+usual removable-media and GVFS locations. It never mounts a device itself.
 
-Activities checks for readable watch storage every three seconds while the tab is visible.
-**Connect USB** changes to **Sync watch** when the activity directory is readable. The API
-checks again on sync and returns HTTP 409 if the watch is gone. Sync does not call Bluetooth
-or the Garmin Connect Personal API. Existing imports and manual export imports are unaffected.
+The worker imports once per detected connection, including a watch present when the API starts.
+Two missed checks rearm it, so a quick unplug and reconnect may need a manual **Sync watch**.
+An automatic import interrupted by an I/O exception gets up to two retries while mounted.
+Individual unreadable files are reported as warnings. Use **Sync watch** in Activities to retry.
+Manual and automatic imports share one lock and the same file index and content hashes. Both
+import workouts and wellness, recover missing activity step totals and rebuild running efforts.
+Neither calls Bluetooth or the Garmin Connect Personal API.
+
+Activities shows the last outcome, stored beside the database in `<database>.usb-sync.json`.
+Visible app pages check `GET /api/sync/usb` every three seconds to refresh after an automatic import.
+Set `GARMIN_USB_AUTO_SYNC=false` in the Compose .env file and recreate the app container to
+use manual sync only. With a native API set the same environment variable and restart it.
 
 ## Update cached performance efforts
 

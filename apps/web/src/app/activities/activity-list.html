@@ -7,14 +7,14 @@
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">@if (darkTheme()) { <circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v1.6m0 11.8v1.6m7.5-7.5h-1.6M4.1 10H2.5m12.8-5.3-1.1 1.1m-8.4 8.4-1.1 1.1m10.6 0-1.1-1.1m-8.4-8.4L4.7 4.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/> } @else { <path d="M16.7 12.1A6.8 6.8 0 0 1 7.9 3.3 6.8 6.8 0 1 0 16.7 12Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="m14.8 4.1.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5.5-1.1Z" fill="currentColor"/> }</svg>
           {{ darkTheme() ? 'Light mode' : 'Dark mode' }}
         </button>
-        <button mat-flat-button class="sync-button" type="button" [disabled]="!!syncPhase() || !usbReady()" (click)="syncWatch()">
+        <button mat-flat-button class="sync-button" type="button" [disabled]="!!syncPhase() || backgroundBusy() || !usbReady()" (click)="syncWatch()">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.3 7.2A6.5 6.5 0 0 0 4.8 5.1L3.5 6.5m0 0V3.8m0 2.7h2.7M3.7 12.8a6.5 6.5 0 0 0 11.5 2.1l1.3-1.4m0 0v2.7m0-2.7h-2.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           @switch (syncPhase()) {
             @case ('checkingUsb') { Checking USB… }
             @case ('watch') { Syncing… }
             @case ('movement') { Updating trends… }
             @case ('performance') { Updating trends… }
-            @default { {{ usbReady() ? 'Sync watch' : 'Connect USB' }} }
+            @default { {{ backgroundBusy() ? 'Syncing…' : usbReady() ? 'Sync watch' : 'Connect USB' }} }
           }
         </button>
       </div>
@@ -22,6 +22,17 @@
     <section class="content-wrap">
       <div class="page-heading"><div><p class="eyebrow">YOUR TRAINING HISTORY</p><h1>Activities</h1><p class="subtitle">Every session, collected in one place.</p></div><div class="heading-count"><span class="count-number">{{ page()?.totalCount ?? '—' }}</span><span class="count-label">activities</span></div></div>
 
+      @if (lastSync(); as last) {
+        <p class="subtitle" role="status">
+          {{ last.automatic ? 'Automatic USB sync' : 'Manual USB sync' }} · {{ last.at | date:'d MMM, HH:mm' }} ·
+          @switch (last.status) {
+            @case ('success') { {{ last.imported }} new {{ last.imported === 1 ? 'activity' : 'activities' }} }
+            @case ('warning') { Completed with warnings. Check the watch and sync again. }
+            @case ('retrying') { Interrupted. Reconnect the watch if needed. }
+            @case ('failed') { Failed. Check the watch and sync again. }
+          }
+        </p>
+      }
       @if (syncMessage()) { <div class="sync-notice" role="status">{{ syncMessage() }}</div> }
       <mat-card appearance="outlined" class="activity-panel" role="region" aria-label="Activity list">
         <div class="panel-toolbar"><div class="toolbar-title"><h2>{{ showingHidden() ? 'Hidden activities' : 'All activities' }}</h2>@if (page(); as result) { <span class="result-range">{{ result.totalCount }} records</span> }</div>

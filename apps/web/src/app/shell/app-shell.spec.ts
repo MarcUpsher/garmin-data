@@ -22,6 +22,7 @@ describe('AppShell routing', () => {
     fixture.detectChanges();
     const router = TestBed.inject(Router);
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/sync/usb').flush({ ready: false });
     await router.navigateByUrl('/trends');
     fixture.detectChanges();
     http.expectOne(request => request.url === '/api/trends/consistency').flush({
@@ -108,6 +109,7 @@ describe('AppShell routing', () => {
     fixture.detectChanges();
     http.expectOne('/api/wellness/status').flush({});
     sync.flush(phase + '{"error":"The watch did not respond over USB."}\n');
+    http.expectOne('/api/sync/usb').flush({ ready: false });
     http.expectOne('/api/wellness/status').flush({});
     fixture.detectChanges();
     expect(shell.querySelector('.watch-sync-toast [role=alert]')?.textContent).toContain('The watch did not respond');

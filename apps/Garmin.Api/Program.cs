@@ -24,6 +24,11 @@ builder.Services.AddCors(options => options.AddPolicy("local-angular", policy =>
     .AllowAnyHeader()
     .AllowAnyMethod()));
 
+using var syncLock = new SemaphoreSlim(1, 1);
+builder.Services.AddSingleton(syncLock);
+builder.Services.AddSingleton(sp => ActivatorUtilities.CreateInstance<UsbSyncWorker>(sp, databasePath));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<UsbSyncWorker>());
+
 var app = builder.Build();
 app.UseCors("local-angular");
 // Published containers include Angular's production build in wwwroot. The
@@ -52,7 +57,6 @@ await using (var scope = app.Services.CreateAsyncScope())
     await db.Database.MigrateAsync();
 }
 
-using var syncLock = new SemaphoreSlim(1, 1);
 app.MapActivitiesEndpoints();
 app.MapTrendsEndpoints(syncLock);
 app.MapWellnessEndpoints(syncLock);

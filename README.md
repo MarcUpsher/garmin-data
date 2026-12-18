@@ -19,7 +19,7 @@ name is still open.
 - Imports dated sleep, daily wellness and VO₂ Max records from a Garmin Connect export and charts
   sleep and VO₂ Max history in Trends.
 
-On Linux, **Sync watch** reads workouts, monitoring and metrics FIT files only from a mounted USB watch. Use **Data &
+On Linux, the API automatically imports workouts, monitoring and metrics FIT files when a USB watch mounts, even with the browser closed. **Sync watch** remains available for manual imports. Use **Data &
 Imports** in the application for historical sleep, daily wellness and VO₂ Max records. The wider
 Garmin export also contains other datasets that are not imported yet.
 

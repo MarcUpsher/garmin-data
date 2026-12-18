@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { catchError, exhaustMap, fromEvent, interval, map, merge, of, startWith, Subject, switchMap } from 'rxjs';
+import { catchError, exhaustMap, fromEvent, interval, map, merge, of, shareReplay, startWith, Subject, switchMap, tap } from 'rxjs';
 import { SyncResult } from './activity.models';
 
 const progressMessages = {
@@ -9,6 +9,20 @@ const progressMessages = {
   movement: 'Updating movement trend…',
   performance: 'Updating running performance trend…',
 };
+
+interface UsbOutcome {
+  at: string;
+  automatic: boolean;
+  status: 'success' | 'warning' | 'failed' | 'retrying';
+  imported: number;
+}
+
+interface UsbStatus {
+  ready: boolean;
+  running?: boolean;
+  automatic?: boolean;
+  last?: UsbOutcome | null;
+}
 
 type SyncEvent = { phase: keyof typeof progressMessages } | { result: SyncResult } | { error: string };
 type NoticeKind = 'progress' | 'success' | 'warning' | 'error';
@@ -25,19 +39,46 @@ export class WatchSyncService {
   readonly finished$ = this.finished.asObservable();
 
   private readonly recheckUsb = new Subject<void>();
+  readonly lastSync = signal<UsbOutcome | null>(null);
+  readonly backgroundBusy = signal(false);
+  private observed = false;
   readonly usbReady$ = fromEvent(document, 'visibilitychange').pipe(
     startWith(null),
     switchMap(() => document.hidden ? of(false) : merge(interval(3000), this.recheckUsb).pipe(
       startWith(null),
-      exhaustMap(() => this.http.get<{ ready: boolean }>('/api/sync/usb', { timeout: 5000 }).pipe(
+      exhaustMap(() => this.http.get<UsbStatus>('/api/sync/usb', { timeout: 5000 }).pipe(
+        tap(status => this.observe(status)),
         map(status => status.ready === true),
-        catchError(() => of(false)),
+        catchError(() => {
+          this.backgroundBusy.set(false);
+          return of(false);
+        }),
       )),
     )),
+    shareReplay({ bufferSize: 1, refCount: true }),
   );
 
+  private observe(status: UsbStatus): void {
+    this.backgroundBusy.set(!!status.running);
+    const last = status.last;
+    const previous = this.lastSync();
+    if (last) this.lastSync.set(last);
+    if (this.observed && last?.automatic && last.at !== previous?.at) {
+      this.finished.next(null);
+      if (!this.phase()) {
+        if (last.status === 'success') {
+          this.showNotice(`Automatic USB sync complete. ${last.imported} new ${last.imported === 1 ? 'activity' : 'activities'}.`, 'success');
+        } else {
+          this.showNotice(last.status === 'retrying' ? 'USB sync interrupted. Retrying…'
+            : 'Automatic USB sync needs attention. Check the watch and try Sync watch.', 'warning');
+        }
+      }
+    }
+    this.observed = true;
+  }
+
   start(): void {
-    if (this.phase()) return;
+    if (this.phase() || this.backgroundBusy()) return;
     this.showProgress('checkingUsb');
     let offset = 0;
     let refreshOnError = false;

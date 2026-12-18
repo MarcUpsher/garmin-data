@@ -9,6 +9,7 @@
 
 # Local databases and Garmin activity exports contain personal health data
 *.db
+*.usb-sync.json*
 *.db-*
 *.sqlite
 *.sqlite-*

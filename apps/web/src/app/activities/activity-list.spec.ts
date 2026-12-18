@@ -221,4 +221,25 @@ describe('ActivityList', () => {
     expect(button.disabled).toBe(true);
     http.verify();
   });
+
+  it('refreshes once on automatic completion and shows the last result', () => {
+    const fixture = TestBed.createComponent(ActivityList);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const page = { items: [], totalCount: 0 };
+    http.expectOne(request => request.url === '/api/activities').flush(page);
+    http.expectOne('/api/sync/usb').flush({ ready: true, running: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sync-button').disabled).toBe(true);
+    const last = { automatic: true, status: 'success', imported: 1, at: '2026-12-18T11:00:00Z' };
+    for (let i = 0; i < 2; i++) {
+      document.dispatchEvent(new Event('visibilitychange'));
+      http.expectOne('/api/sync/usb').flush({ ready: true, last });
+      if (!i) http.expectOne(request => request.url === '/api/activities').flush(page);
+    }
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('1 new activity');
+    expect(fixture.nativeElement.querySelector('.sync-button').disabled).toBe(false);
+    http.verify();
+  });
 });

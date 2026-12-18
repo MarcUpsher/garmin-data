@@ -22,6 +22,8 @@ export class AppShell implements OnInit {
   protected readonly isData = signal(false);
 
   ngOnInit(): void {
+    // Keep the shared status stream active across routes to refresh open views after auto-sync.
+    this.watchSync.usbReady$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     this.updateNavigation(this.router.url);
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       if (event instanceof NavigationEnd) this.updateNavigation(event.urlAfterRedirects);
