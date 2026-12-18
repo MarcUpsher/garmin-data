@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivityService } from '../shared/activity.service';
 import { ActivityPage, ActivityRow, SyncResult } from '../shared/activity.models';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -25,6 +25,7 @@ export class ActivityList implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   private readonly watchSync = inject(WatchSyncService);
+  protected readonly usbReady = toSignal(this.watchSync.usbReady$, { initialValue: false });
   protected readonly syncPhase = this.watchSync.phase;
   protected readonly syncMessage = signal<string | null>(null);
   protected readonly selectedType = signal('running');
@@ -60,6 +61,7 @@ export class ActivityList implements OnInit {
   }
 
   protected syncWatch(): void {
+    if (!this.usbReady()) return;
     this.syncMessage.set(null);
     this.watchSync.start();
   }
@@ -78,15 +80,10 @@ export class ActivityList implements OnInit {
     const metrics = wellness ? ` Wellness: ${Object.entries(wellness.measurements).map(([kind, count]) => `${metricNames[kind] ?? kind}: ${count.imported} added, ${count.updated} updated, ${count.skipped} unchanged`).join('; ') || 'no new readings'}. ${wellness.archived} FIT versions archived, ${wellness.skipped} files unchanged, ${wellness.failed} failed.${wellness.errors[0] ? ` ${wellness.errors[0]}` : ''}` : '';
     const movement = result.movement.updated ? ` Recovered step totals for ${result.movement.updated} activities.` : '';
     const warning = result.movement.errors[0] ? ` Some step totals could not be recovered. ${result.movement.errors[0]}` : '';
-    const connect = result.connectSteps;
-    const cloud = !connect ? '' : connect.error ? ` ${connect.error}`
-      : ` Garmin Connect daily steps: ${connect.added} days added, ${connect.updated} updated.`;
-    const bluetooth = result.bluetooth?.error ? ` ${result.bluetooth.error}` : '';
-    const importSummary = !result.mount && !result.bluetooth ? 'No USB watch connected.'
-      : result.failed > 0
+    const importSummary = result.failed > 0
       ? `Imported ${imported}; skipped ${skipped}; ${result.failed} file${result.failed === 1 ? '' : 's'} could not be read. ${scan}.${result.errors[0] ? ` First error: ${result.errors[0]}` : ''}`
-      : `${result.bluetooth ? 'Bluetooth sync' : 'Sync'} complete: imported ${imported}, skipped ${skipped}; ${scan}.`;
-    return importSummary + metrics + bluetooth + cloud + movement + warning;
+      : `USB sync complete: imported ${imported}, skipped ${skipped}; ${scan}.`;
+    return importSummary + metrics + movement + warning;
   }
 
   protected changeType(type: string): void { this.selectedType.set(type); this.pageNumber.set(1); this.load(); }

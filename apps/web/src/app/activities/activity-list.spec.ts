@@ -55,6 +55,7 @@ describe('ActivityList', () => {
     expect(sundayRequest.request.params.get('type')).toBe('running');
     sundayRequest.flush({ items: [], totalCount: 0, page: 1, pageSize: 25 });
     await fixture.whenStable();
+    http.expectOne('/api/sync/usb').flush({ ready: false });
     http.verify();
   });
 
@@ -73,6 +74,7 @@ describe('ActivityList', () => {
     expect(hiddenRequest.request.params.get('type')).toBe('running');
     hiddenRequest.flush({ items: [], totalCount: 0, page: 1, pageSize: 25 });
     await fixture.whenStable();
+    http.expectOne('/api/sync/usb').flush({ ready: false });
     http.verify();
   });
 
@@ -96,6 +98,7 @@ describe('ActivityList', () => {
       && request.params.get('hidden') === 'false');
     reload.flush({ items: [], totalCount: 0, page: 1, pageSize: 25 });
     await fixture.whenStable();
+    http.expectOne('/api/sync/usb').flush({ ready: false });
     http.verify();
   });
 
@@ -114,6 +117,7 @@ describe('ActivityList', () => {
     fixture.detectChanges();
     expect((fixture.componentInstance as any).darkTheme()).toBe(false);
     expect(localStorage.getItem('garmin-theme')).toBe('light');
+    http.expectOne('/api/sync/usb').flush({ ready: false });
     http.verify();
   });
 
@@ -127,6 +131,8 @@ describe('ActivityList', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    http.expectOne('/api/sync/usb').flush({ ready: true });
+    fixture.detectChanges();
     const notice = TestBed.inject(WatchSyncService).notice;
     const syncButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.sync-button')!;
     syncButton.click();
@@ -140,10 +146,6 @@ describe('ActivityList', () => {
     let stream = '{"phase":"watch"}\n';
     syncRequest.event({ type: HttpEventType.DownloadProgress, loaded: stream.length, partialText: stream });
     expect(notice()?.message).toBe('Syncing workouts and watch data over USB…');
-
-    stream += '{"phase":"connect"}\n';
-    syncRequest.event({ type: HttpEventType.DownloadProgress, loaded: stream.length, partialText: stream });
-    expect(notice()?.message).toBe('Pulling daily steps from Garmin Connect…');
 
     stream += '{"phase":"movement"}\n';
     syncRequest.event({ type: HttpEventType.DownloadProgress, loaded: stream.length, partialText: stream });
@@ -160,7 +162,6 @@ describe('ActivityList', () => {
     const result = {
       imported: 1, skipped: 4, failed: 0, recordCount: 10, lapCount: 2, filesScanned: 5,
       filesHashed: 1, errors: [], mount: '/media/watch',
-      connectSteps: { added: 20, updated: 1, error: null },
       movement: { examined: 1, updated: 1, missing: 0, errors: [] },
       performance: { activitiesProcessed: 1, effortsUpdated: 5, algorithmVersion: 3 },
     };
@@ -175,46 +176,49 @@ describe('ActivityList', () => {
     expect(syncButton.disabled).toBe(false);
     expect((fixture.nativeElement as HTMLElement).querySelector('.sync-notice')?.textContent)
       .toContain('imported 1 new activity');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.sync-notice')?.textContent)
-      .toContain('20 days added, 1 updated');
+    http.expectOne('/api/sync/usb').flush({ ready: true });
     http.verify();
   });
 
-  it('shows errors returned before the sync starts and allows retrying', () => {
+  it('shows errors returned before the sync starts and disables sync after unplugging', () => {
     const fixture = TestBed.createComponent(ActivityList);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(request => request.url === '/api/activities').flush({ items: [], totalCount: 0 });
+    http.expectOne('/api/sync/usb').flush({ ready: true });
+    fixture.detectChanges();
     const notice = TestBed.inject(WatchSyncService).notice;
     const syncButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.sync-button')!;
     syncButton.click();
     http.expectOne('/api/sync?progress=true').flush('{"message":"No mounted Garmin watch found."}', {
       status: 409, statusText: 'Conflict',
     });
+    http.expectOne('/api/sync/usb').flush({ ready: false });
     fixture.detectChanges();
     expect(notice()?.message).toBe('No mounted Garmin watch found.');
-    expect(syncButton.disabled).toBe(false);
+    expect(syncButton.disabled).toBe(true);
     http.verify();
   });
 
-  it('shows Bluetooth progress and completion with no USB mount or Connect result', () => {
+  it('requires a readable USB watch and fails closed if discovery fails', () => {
     const fixture = TestBed.createComponent(ActivityList);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
-    const empty = { items: [], totalCount: 0, page: 1, pageSize: 25 };
-    http.expectOne(request => request.url === '/api/activities').flush(empty);
-    const notice = TestBed.inject(WatchSyncService).notice;
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.sync-button')!.click();
-    const syncRequest = http.expectOne('/api/sync?progress=true');
-    expect(notice()?.message).toBe('Checking for a Garmin watch mounted over USB…');
-    const phase = '{"phase":"bluetooth"}\n';
-    syncRequest.event({ type: HttpEventType.DownloadProgress, loaded: phase.length, partialText: phase });
-    expect(notice()?.message).toBe('No watch mounted over USB. Syncing workouts and watch data over Bluetooth…');
-
-    const result = { bluetooth: { error: null }, mount: null, imported: 1, failed: 0, movement: { updated: 0, errors: [] } };
-    syncRequest.flush(phase + JSON.stringify({ result }) + '\n');
-    expect(notice()?.message).toBe('Bluetooth synced. 1 new workout. No new step readings. Trends updated.');
-    http.expectOne(request => request.url === '/api/activities').flush(empty);
+    http.expectOne(request => request.url === '/api/activities').flush({ items: [], totalCount: 0 });
+    const button = fixture.nativeElement.querySelector('.sync-button') as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    http.expectOne('/api/sync/usb').flush({ ready: false });
+    fixture.detectChanges();
+    button.click();
+    http.expectNone('/api/sync?progress=true');
+    document.dispatchEvent(new Event('visibilitychange'));
+    http.expectOne('/api/sync/usb').flush({ ready: true });
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    http.expectOne('/api/sync/usb').flush(null, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
     http.verify();
   });
 });

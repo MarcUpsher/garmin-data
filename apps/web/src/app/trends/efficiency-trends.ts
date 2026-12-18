@@ -8,6 +8,19 @@ import { ActivityService } from '../shared/activity.service';
 import { WatchSyncService } from '../shared/watch-sync.service';
 import { EfficiencyChart } from './efficiency-chart';
 
+const goalKey = 'garmin.running-efficiency-goal';
+const defaultGoal = 112;
+
+function readGoal(): number | null {
+  try {
+    const saved = localStorage.getItem(goalKey);
+    if (saved === 'off') return null;
+    const value = Number(saved);
+    if (value > 0 && value < 1000) return value;
+  } catch { /* The chart still works when storage is disabled. */ }
+  return defaultGoal;
+}
+
 const exclusionLabels: Record<string, string> = {
   MissingStart: 'No recorded start time',
   DistanceOutsideRange: 'Distance outside 4.75–10.5 km',
@@ -33,6 +46,25 @@ const exclusionLabels: Record<string, string> = {
   styleUrl: './efficiency-trends.scss',
 })
 export class EfficiencyTrends {
+  protected readonly goal = signal(readGoal());
+  protected readonly editingGoal = signal(false);
+  protected readonly temporaryGoal = signal(false);
+  protected readonly goalGap = computed(() => {
+    const median = this.result()?.current.median;
+    const goal = this.goal();
+    return goal == null || median == null ? null : Math.round((goal - median) * 100) / 100;
+  });
+
+  protected saveGoal(value: number | null): void {
+    if (value !== null && !(value > 0 && value < 1000)) return;
+    this.goal.set(value);
+    this.editingGoal.set(false);
+    try {
+      localStorage.setItem(goalKey, value == null ? 'off' : String(value));
+      this.temporaryGoal.set(false);
+    } catch { this.temporaryGoal.set(true); }
+  }
+
   readonly period = input<'6m' | '1y' | 'all'>('6m');
 
   private readonly service = inject(ActivityService);

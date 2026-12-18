@@ -50,6 +50,8 @@ describe('AppShell routing', () => {
     const page = { items: [], totalCount: 0, page: 1, pageSize: 25 };
     await router.navigateByUrl('/');
     fixture.detectChanges();
+    http.expectOne('/api/sync/usb').flush({ ready: true });
+    fixture.detectChanges();
     http.expectOne(request => request.url === '/api/activities').flush(page);
     fixture.detectChanges();
     const list = fixture.debugElement.query(By.directive(ActivityList)).componentInstance as any;
@@ -90,20 +92,22 @@ describe('AppShell routing', () => {
     fixture.detectChanges();
     await router.navigateByUrl('/');
     fixture.detectChanges();
+    http.expectOne('/api/sync/usb').flush({ ready: true });
+    fixture.detectChanges();
     http.expectOne(request => request.url === '/api/activities').flush({ items: [], totalCount: 0 });
     const shell = fixture.nativeElement as HTMLElement;
     shell.querySelector<HTMLButtonElement>('.sync-button')!.click();
     const sync = http.expectOne('/api/sync?progress=true');
-    const phase = '{"phase":"bluetooth"}\n';
+    const phase = '{"phase":"watch"}\n';
     sync.event({ type: HttpEventType.DownloadProgress, loaded: phase.length, partialText: phase });
     fixture.detectChanges();
     expect(shell.querySelector('.watch-sync-toast [role=status]')?.textContent)
-      .toContain('No watch mounted over USB. Syncing workouts and watch data over Bluetooth');
+      .toContain('Syncing workouts and watch data over USB');
 
     await router.navigateByUrl('/data');
     fixture.detectChanges();
     http.expectOne('/api/wellness/status').flush({});
-    sync.flush(phase + '{"error":"The watch did not respond over Bluetooth."}\n');
+    sync.flush(phase + '{"error":"The watch did not respond over USB."}\n');
     http.expectOne('/api/wellness/status').flush({});
     fixture.detectChanges();
     expect(shell.querySelector('.watch-sync-toast [role=alert]')?.textContent).toContain('The watch did not respond');

@@ -28,6 +28,7 @@ export class EfficiencyChart {
   readonly points = input.required<readonly RunningEfficiencyPoint[]>();
   readonly rangeStart = input<string>();
   readonly rangeEnd = input<string>();
+  readonly goal = input<number | null>(null);
   readonly selectedId = input<number | null>(null);
   readonly selectRun = output<RunningEfficiencyRun>();
 
@@ -55,6 +56,8 @@ export class EfficiencyChart {
     for (const { point } of contributingDays) {
       if (point.trailing.count >= 3 && validScore(point.trailing.median)) scores.push(point.trailing.median);
     }
+    const goal = this.goal();
+    if (validScore(goal)) scores.push(goal);
     const scale = scoreScale(scores);
     const atY = (score: number) => 100 * (scale.high - score) / (scale.high - scale.low);
     const referenceY = atY(referenceScore);
@@ -94,6 +97,7 @@ export class EfficiencyChart {
       valueTicks,
       dateTicks,
       referenceY,
+      goalY: validScore(goal) ? atY(goal) : null,
       hasFlags: runs.some(({ run }) => run.qualityWarning && !run.manuallyExcluded),
       hasExclusions: runs.some(({ run }) => run.manuallyExcluded),
       crossesYears: new Date(start).getUTCFullYear() !== new Date(end).getUTCFullYear(),

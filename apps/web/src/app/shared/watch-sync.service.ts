@@ -1,13 +1,11 @@
 import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { map, Subject } from 'rxjs';
+import { catchError, exhaustMap, fromEvent, interval, map, merge, of, startWith, Subject, switchMap } from 'rxjs';
 import { SyncResult } from './activity.models';
 
 const progressMessages = {
   checkingUsb: 'Checking for a Garmin watch mounted over USB…',
   watch: 'Syncing workouts and watch data over USB…',
-  bluetooth: 'No watch mounted over USB. Syncing workouts and watch data over Bluetooth…',
-  connect: 'Pulling daily steps from Garmin Connect…',
   movement: 'Updating movement trend…',
   performance: 'Updating running performance trend…',
 };
@@ -25,6 +23,18 @@ export class WatchSyncService {
   readonly phase = this.currentPhase.asReadonly();
   readonly notice = this.currentNotice.asReadonly();
   readonly finished$ = this.finished.asObservable();
+
+  private readonly recheckUsb = new Subject<void>();
+  readonly usbReady$ = fromEvent(document, 'visibilitychange').pipe(
+    startWith(null),
+    switchMap(() => document.hidden ? of(false) : merge(interval(3000), this.recheckUsb).pipe(
+      startWith(null),
+      exhaustMap(() => this.http.get<{ ready: boolean }>('/api/sync/usb', { timeout: 5000 }).pipe(
+        map(status => status.ready === true),
+        catchError(() => of(false)),
+      )),
+    )),
+  );
 
   start(): void {
     if (this.phase()) return;
@@ -68,24 +78,12 @@ export class WatchSyncService {
         const { result } = outcome;
         const hasWarnings = result.failed || result.wellness?.failed || result.movement.errors.length;
         this.currentPhase.set(null);
-        const sourceError = result.bluetooth?.error ?? result.connectSteps?.error;
-        if (sourceError) {
-          this.showNotice(`Trends updated. ${sourceError}`, 'warning');
+        if (hasWarnings) {
+          this.showNotice('Sync finished with warnings. Trends updated.', 'warning');
         } else {
-          if (hasWarnings) {
-            this.showNotice('Sync finished with warnings. Trends updated.', 'warning');
-          } else {
-            const completed = result.bluetooth ? 'Bluetooth synced.' : result.mount ? 'Watch synced over USB.' : 'Garmin Connect synced.';
-            const steps = result.wellness?.measurements['steps-counter'];
-            const changed = (steps?.imported ?? 0) + (steps?.updated ?? 0);
-            const workouts = result.imported
-              ? `${result.imported} new ${result.imported === 1 ? 'workout' : 'workouts'}.` : 'No new workouts.';
-            const stepSummary = changed
-              ? `${changed} step ${changed === 1 ? 'reading' : 'readings'} saved.` : 'No new step readings.';
-            const detail = result.bluetooth ? ` ${workouts} ${stepSummary}` : '';
-            this.showNotice(`${completed}${detail} Trends updated.`, 'success');
-          }
+          this.showNotice('Watch synced over USB. Trends updated.', 'success');
         }
+        this.recheckUsb.next();
         this.finished.next(result);
       },
     });
@@ -99,6 +97,7 @@ export class WatchSyncService {
 
   private showFailure(message: string, refresh: boolean): void {
     this.currentPhase.set(null);
+    this.recheckUsb.next();
     this.showNotice(message, 'error');
     if (refresh) this.finished.next(null);
   }

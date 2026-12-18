@@ -56,7 +56,7 @@ using var syncLock = new SemaphoreSlim(1, 1);
 app.MapActivitiesEndpoints();
 app.MapTrendsEndpoints(syncLock);
 app.MapWellnessEndpoints(syncLock);
-app.MapSyncEndpoints(syncLock, GarminConnectSteps.KeyPath(databasePath));
+app.MapSyncEndpoints(syncLock);
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();

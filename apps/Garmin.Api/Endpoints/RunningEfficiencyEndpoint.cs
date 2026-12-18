@@ -48,7 +48,7 @@ internal static class RunningEfficiencyEndpoint
                 reference.Start, reference.End, reference.RunCount,
                 reference.MinimumHeartRateAboveRest, reference.MaximumHeartRateAboveRest
             },
-            trend.Current, trend.Previous, trend.Change,
+            trend.Current, trend.Previous, trend.Change, trend.TrendStatus,
             LatestSupportedRun = trend.LatestSupportedRun is { } last ? Point(last) : null,
             Points = trend.Points.Select(p => new
             {

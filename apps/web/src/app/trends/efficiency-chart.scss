@@ -228,3 +228,12 @@
     forced-color-adjust: none;
   }
 }
+
+.goal-key { color: var(--goal-color); font-weight: 600; }
+.goal-key i { inline-size: 1.25rem; border-top: 2px dashed currentColor; }
+.goal-line {
+  stroke: var(--goal-color);
+  stroke-width: 2;
+  stroke-dasharray: 9 5;
+  vector-effect: non-scaling-stroke;
+}

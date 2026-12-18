@@ -103,6 +103,41 @@
         </div>
       </div>
 
+      <div class="trend-and-goal">
+        @if (result.trendStatus; as trend) {
+          <div class="trend-status" aria-live="polite">
+            <p>Trend <strong>{{ trend.label }}</strong></p>
+            <p>{{ trend.explanation }}</p>
+          </div>
+        }
+        <div class="goal-strip">
+          @if (editingGoal()) {
+            <form (submit)="$event.preventDefault(); saveGoal(target.valueAsNumber)" (keydown.escape)="editingGoal.set(false)">
+              <label>28-day goal <input #target type="number" inputmode="decimal" min="0.01" max="999.99"
+                step="0.01" required [value]="goal() ?? ''"></label>
+              <button class="action" type="submit">Save</button>
+              <button class="text-action" type="button" (click)="editingGoal.set(false)">Cancel</button>
+              @if (goal() !== null) {
+                <button class="text-action" type="button" (click)="saveGoal(null)">Clear goal</button>
+              }
+            </form>
+          } @else {
+            <div aria-live="polite">
+              @if (goal() !== null) {
+                <strong>28-day goal {{ goal() | number:'1.0-2' }}</strong>
+                @let gap = goalGap();
+                @if (gap === null) { <span>Need three supported runs in the last 28 days</span> }
+                @else if (gap > 0) { <span>{{ gap | number:'1.2-2' }} pts to go</span> }
+                @else if (gap < 0) { <span>{{ -gap | number:'1.2-2' }} pts above goal</span> }
+                @else { <span>On target</span> }
+              } @else { <span>No 28-day goal set</span> }
+            </div>
+            <button class="text-action" type="button" (click)="editingGoal.set(true)">{{ goal() === null ? 'Set goal' : 'Edit goal' }}</button>
+          }
+          @if (temporaryGoal()) { <span role="status">Browser storage unavailable. This change is temporary.</span> }
+        </div>
+      </div>
+
       @if (rows().length === 0) {
         <div class="status" role="status">No supported runs in this date range for the selected distance.</div>
       } @else {
@@ -110,7 +145,7 @@
           <p class="notice">No supported runs in the 28 days ending {{ result.current.end | date:'d MMM yyyy' }}.</p>
         }
         <div class="chart-card">
-          <app-efficiency-chart [points]="result.points" [rangeStart]="period() === 'all' ? undefined : result.rangeStart" [rangeEnd]="result.rangeEnd"
+          <app-efficiency-chart [goal]="goal()" [points]="result.points" [rangeStart]="period() === 'all' ? undefined : result.rangeStart" [rangeEnd]="result.rangeEnd"
             [selectedId]="selectedId()" (selectRun)="selectRun($event.activityId)" />
         </div>
 

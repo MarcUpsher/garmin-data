@@ -10,6 +10,9 @@
       }
       <span><i class="legend-line" aria-hidden="true"></i>28-day median</span>
       <span><i class="legend-reference" aria-hidden="true"></i>100 reference</span>
+      @if (view.goalY !== null) {
+        <span class="goal-key"><i aria-hidden="true"></i>Goal {{ goal() | number:'1.0-2' }}</span>
+      }
     </figcaption>
     <div class="plot" #plot role="group" aria-label="Run scores. Select a run to view its details.">
       <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" class="grid">
@@ -19,6 +22,9 @@
           }
         }
         <line x1="0" x2="100" [attr.y1]="view.referenceY" [attr.y2]="view.referenceY" class="reference-line" />
+        @if (view.goalY !== null) {
+          <line x1="0" x2="100" [attr.y1]="view.goalY" [attr.y2]="view.goalY" class="goal-line" />
+        }
         @if (view.medianPath) {
           <path [attr.d]="view.medianPath" class="median-line" />
         }

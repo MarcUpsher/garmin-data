@@ -119,8 +119,6 @@ export interface WellnessImportStatus {
 export interface WatchWellnessSyncResult { filesScanned: number; archived: number; skipped: number; failed: number; measurements: Record<string, { imported: number; updated: number; skipped: number }>; errors: string[]; }
 export interface SyncResult {
   wellness?: WatchWellnessSyncResult | null;
-  bluetooth?: { error: string | null } | null;
-  connectSteps?: { added: number; updated: number; error: string | null } | null;
   movement: { examined: number; updated: number; missing: number; errors: string[] };
   performance: PerformanceRebuildResult;
   imported: number;
@@ -184,6 +182,7 @@ export interface RunningEfficiencyResponse {
   current: RunningEfficiencyWindow;
   previous: RunningEfficiencyWindow;
   change: number | null;
+  trendStatus?: { label: string; explanation: string } | null;
   latestSupportedRun: RunningEfficiencyRun | null;
   points: RunningEfficiencyPoint[];
   exclusionCounts: Record<string, number>;

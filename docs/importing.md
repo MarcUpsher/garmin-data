@@ -12,32 +12,10 @@ index and content hashes. After importing activities and wellness, sync recovers
 step totals for the Movement trend and rebuilds running performance efforts. Toasts show progress
 through each stage. The operating system must mount the watch before the importer can read it.
 
-## Sync new workouts and watch data over Bluetooth
-
-With the Linux Bluetooth helper configured, unplug the watch and click **Sync watch**. The app
-downloads activity, monitoring and metrics FIT files that the paired watch lists.
-Workouts appear in Activities, and the watch data refreshes Daily Health and Trends. This works
-locally without a Garmin account or internet. Use USB to import older workouts and fill gaps.
-
-If the watch is connected to your phone, temporarily turn off the phone's Bluetooth before
-retrying. On the Forerunner 55, **Phone → Pair Phone** makes the watch discoverable if needed.
-Sync leaves files on the watch. It skips workouts already downloaded over Bluetooth when their
-file listing is unchanged. The importer also deduplicates identical workout and wellness FITs
-already imported via USB. Recovery of older days depends on which files are still available.
-
-## Pull daily steps from Garmin Connect
-
-Create a [Garmin Connect Personal API key](https://connect.garmin.com/app/settings/personalApiToken)
-and save just the key in `garmin-connect.key` beside the app's SQLite database. For a Docker bind
-mount, put it in the host directory configured as `GARMIN_DATA_DIRECTORY`. Restrict the file to
-the user running the app (`chmod 600 garmin-connect.key`). Replace the file when the key expires.
-The app reads the file on each sync, so adding or replacing it takes effect without a restart.
-
-With a key configured, **Sync watch** can also check the most recent 90 calendar days, including today, for daily totals Garmin
-Connect has received. It can do this even while the watch is unplugged. Existing export totals
-take precedence. Connect totals fill gaps and stay separate from the watch counters, so a day is
-never counted twice. Today's figures can still change as the watch and Garmin Connect catch up.
-If the API is unavailable, a mounted watch still imports and trends still rebuild.
+Activities checks for readable watch storage every three seconds while the tab is visible.
+**Connect USB** changes to **Sync watch** when the activity directory is readable. The API
+checks again on sync and returns HTTP 409 if the watch is gone. Sync does not call Bluetooth
+or the Garmin Connect Personal API. Existing imports and manual export imports are unaffected.
 
 ## Update cached performance efforts
 

@@ -32,3 +32,9 @@ To deliberately change a fitted reference, stop the service, archive the referen
 A quality warning is a prompt to check the recording. It does not change the score. A runner can exclude a supported run for any reason and restore it later. Excluded scores stay selectable but do not contribute to rolling windows, latest supported run, or new reference fits. A previously fitted reference stays fixed and is marked stale if a member is excluded.
 
 Send `PUT /api/trends/running-efficiency/{activityId}/exclusion` with JSON `{"excluded":true}` to exclude or `{"excluded":false}` to restore. After HTTP 204 reload the trend and retry while it is building. Exclusions live in `exclusions.json` beside the reference. Back it up with the database and retain it when recalibrating. Activity records, visibility, distance totals and other trends are unchanged.
+
+## Trend status
+
+The API returns `trendStatus` with a label and explanation for the selected distance. The assessment compares the two latest non-overlapping 28-day periods. It skips flagged runs as well as manual exclusions. The chart, goal and score summaries retain flagged runs unless manually excluded, so their medians can differ from the assessment.
+
+Each period needs qualifying runs on four distinct dates, including at least one run in the past 14 days for the latest period. Otherwise the label is Insufficient evidence. For each run, take its absolute deviation from its own period's median. The threshold is the larger of 2.5 points and 1.4826 times the pooled median of those deviations. This robust estimate allows more variation when scores are scattered. The floor keeps small changes from triggering a direction when variation is low. A shift strictly above the threshold in magnitude gives Improving or Declining. Smaller shifts and ties give Maintaining. These are descriptive rules, not a statistical test or a prediction of future performance.

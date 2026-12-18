@@ -146,6 +146,26 @@ internal static class RunningEfficiencyChecks
             && trend.Points[0].Trailing.Median == 100 && trend.LatestSupportedRun?.Run.ActivityId == 9,
             "Include offscreen scores in windows and ignore missing or future scores");
         Require(trend.Points[1].Runs[0].Score == 108, "Distance filter never changes a run score");
+        Require(trend.TrendStatus.Label == "Insufficient evidence", "Three days do not establish direction");
+        RunningEfficiencyScore[] Period(int offset, params double[] values) =>
+            values.Select((value, i) => Point(offset + i, offset + i * 6, value)).ToArray();
+        string Status(params RunningEfficiencyScore[] runs) =>
+            RunningEfficiencyTrend.Build(runs, end.AddDays(-60), end).TrendStatus.Label;
+        var baseline = Period(28, 100, 100, 100, 100);
+        var improved = Period(0, 104, 104, 104, 104);
+        Require(Status([.. baseline, .. improved]) == "Improving", "Sustained improvement");
+        Require(Status([.. baseline, .. Period(0, 94, 94, 94, 94)]) == "Declining", "Sustained decline");
+        Require(Status([.. baseline, .. Period(0, 102, 102, 102, 150)]) == "Maintaining", "Small change and single outlier");
+        Require(Status([.. Period(28, 92, 94, 106, 108), .. Period(0, 96, 98, 110, 112)]) == "Maintaining",
+            "High variability raises the threshold");
+        var flagged = improved[0] with { Run = improved[0].Run with { QualityWarning = "Check HR" } };
+        Require(Status([.. baseline, flagged, .. improved.Skip(1)]) == "Insufficient evidence", "Skip warned days");
+        Require(Status([.. baseline, improved[0] with { ManuallyExcluded = true }, .. improved.Skip(1)]) ==
+            "Insufficient evidence", "Skip manually excluded runs");
+        Require(Status([.. baseline, .. improved.Select(s => s with { Run = s.Run with { Date = end } })]) ==
+            "Insufficient evidence", "Multiple sessions on one day are insufficient");
+        Require(Status([.. baseline, .. Enumerable.Range(14, 4).Select(i => Point(i, i, 105))]) ==
+            "Insufficient evidence", "Stale data");
         var eight = RunningEfficiencyTrend.Build(scores, end.AddDays(-15), end, RunningEfficiencyDistanceBand.EightKilometers);
         Require(eight.Current.Count == 1 && eight.Current.Median is null && eight.Change is null,
             "Fewer than three supported runs gives no median or change");

@@ -1,4 +1,4 @@
-:host { display: block; margin-top: 18px; min-width: 0; }
+:host { --goal-color: light-dark(#08735a, #6adec0); display: block; margin-top: 18px; min-width: 0; }
 
 .efficiency {
   display: grid;
@@ -262,4 +262,57 @@ tbody tr.selected { background: var(--mat-sys-secondary-container); color: var(-
   .summary-item, .selected-run { padding: 12px 14px; }
   .run-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   th, td { padding-inline: 8px; }
+}
+
+.trend-and-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  min-width: 0;
+}
+
+.trend-status {
+  flex: 1 1 22rem;
+  min-width: 0;
+  padding-inline: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: .85rem;
+  line-height: 1.45;
+}
+
+.trend-status p { margin: 0; }
+.trend-status p + p { margin-top: 4px; }
+.trend-status strong {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--mat-sys-on-secondary-container);
+  background: var(--mat-sys-secondary-container);
+}
+
+.goal-strip, .goal-strip form, .goal-strip div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.goal-strip {
+  flex: 1 1 19rem;
+  min-width: 0;
+  justify-content: space-between;
+  font-size: .85rem;
+  color: var(--mat-sys-on-surface-variant);
+  padding-inline: 4px;
+}
+.goal-strip strong { color: var(--goal-color); }
+.goal-strip input {
+  font: inherit;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 8px;
+  width: 6rem;
+  padding: 8px;
 }

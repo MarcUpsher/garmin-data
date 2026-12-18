@@ -49,6 +49,54 @@ describe('EfficiencyTrends', () => {
     vi.unstubAllGlobals();
   });
 
+  it('compares the 28-day median with the editable goal and removes the line when cleared', () => {
+    const setItem = vi.fn();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem });
+    const fixture = TestBed.createComponent(EfficiencyTrends);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    TestBed.inject(HttpTestingController).expectOne(`${endpoint}?period=6m&distance=all`).flush(response);
+    fixture.detectChanges();
+
+    const strip = page.querySelector('.goal-strip')!;
+    expect(strip.textContent).toContain('28-day goal 112');
+    expect(strip.textContent).toContain('2.55 pts to go');
+    const line = page.querySelector('line.goal-line')!;
+    expect(line.getAttribute('y1')).toEqual(line.getAttribute('y2'));
+    const click = (label: string) => {
+      Array.from(strip.querySelectorAll('button')).find(b => b.textContent.trim() === label)!.click();
+      fixture.detectChanges();
+    };
+    click('Edit goal');
+    strip.querySelector('input')!.value = '108.25';
+    click('Save');
+    expect(strip.textContent).toContain('1.20 pts above goal');
+    expect(setItem).toHaveBeenCalledWith('garmin.running-efficiency-goal', '108.25');
+    click('Edit goal');
+    click('Clear goal');
+    expect(page.querySelector('line.goal-line')).toBeNull();
+    expect(strip.textContent).toContain('Set goal');
+  });
+
+  it('shows the API trend assessment alongside the goal', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    const fixture = TestBed.createComponent(EfficiencyTrends);
+    fixture.detectChanges();
+    const trendStatus = {
+      label: 'Insufficient evidence',
+      explanation: 'Too few supported runs to determine a trend.',
+    };
+    TestBed.inject(HttpTestingController).expectOne(`${endpoint}?period=6m&distance=all`)
+      .flush({ ...response, trendStatus });
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const status = page.querySelector('.trend-and-goal .trend-status')!;
+    expect(status.querySelector('strong')?.textContent).toBe(trendStatus.label);
+    expect(status.textContent).toContain(trendStatus.explanation);
+    expect(page.querySelector('.trend-and-goal .goal-strip')?.textContent).toContain('28-day goal 112');
+  });
+
   it('renders dated summaries, selects from the table, and opens the selected activity', () => {
     const fixture = TestBed.createComponent(EfficiencyTrends);
     fixture.detectChanges();

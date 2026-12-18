@@ -4,22 +4,8 @@
     <div class="page-heading"><div><p class="eyebrow">YOUR LOCAL DATA</p><h1>Data &amp; Imports</h1><p class="subtitle">Restore Garmin history and see which data sources are stored here.</p></div></div>
 
     <section class="source-card" aria-labelledby="watch-import-title">
-      <div class="source-icon">⌚</div><div class="source-copy"><p class="section-kicker">WATCH STORAGE</p><h2 id="watch-import-title">Sync your watch</h2><p>Bluetooth imports available new workouts, steps and watch metrics. Use USB for older workouts and to fill gaps.</p><a routerLink="/">Open Activities to sync the watch <span aria-hidden="true">↗</span></a></div>
+      <div class="source-icon">⌚</div><div class="source-copy"><p class="section-kicker">WATCH STORAGE</p><h2 id="watch-import-title">Sync your watch</h2><p>Connect your watch over USB and choose File Transfer if prompted. Sync watch becomes available when the watch storage is mounted.</p><a routerLink="/">Open Activities to sync the watch <span aria-hidden="true">↗</span></a></div>
       <div class="source-count"><strong>Activities</strong><small>FIT files and samples</small></div>
-    </section>
-
-    <section class="source-card" aria-labelledby="connect-steps-title">
-      <div class="source-icon">↻</div>
-      <div class="source-copy">
-        <p class="section-kicker">GARMIN CONNECT PERSONAL API</p>
-        <h2 id="connect-steps-title">Automatic daily steps</h2>
-        <p>Sync watch pulls daily steps for the past 90 days from Garmin Connect, even when the watch is unplugged.</p>
-        @if (status()?.connectStepsConfigured) {
-          <p>API key file found. Run <a routerLink="/">Sync watch from Activities</a> to pull your steps.</p>
-        } @else {
-          <p><a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Create a Personal API key</a> and save it as <code>garmin-connect.key</code> beside the app's database.</p>
-        }
-      </div>
     </section>
 
     <section class="source-card" aria-labelledby="connect-import-title">
